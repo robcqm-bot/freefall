@@ -17,8 +17,12 @@ From the checkout in PowerShell:
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider
 ```
+
+That is the same command the Windows CI job runs. `tests/conftest.py` holds
+no known-failure skip map: every skip lives in its own test with
+`skip`/`skipif` and a reason.
 
 Keep Win32 calls behind platform checks. Test event encoding with a fake dispatcher, use synthetic frames, and bind local test servers to loopback only. The Swift app builds on macOS only.
 
@@ -45,9 +49,9 @@ x86_64-pc-windows-msvc --toolchain 1.98.1`).
 
 Workflow policy (checked by `make ci-workflows`): no `pull_request_target`,
 every action pinned by full commit SHA, a read-only token by default, a
-timeout on every job, no `continue-on-error`. A test that cannot pass on
-Windows yet is skipped by name in `tests/conftest.py` with its reason and
-issue, never the whole job.
+timeout on every job, no `continue-on-error`. There is no known-failure skip
+map: a test that cannot pass on Windows yet is skipped in its own file with
+`pytest.mark.skip`/`skipif` and its reason, never the whole job.
 
 
 ## Rules
