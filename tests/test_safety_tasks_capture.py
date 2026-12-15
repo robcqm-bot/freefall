@@ -47,8 +47,11 @@ def test_deny_sees_through_shell_obfuscation_and_multiline_asks():
 
 def test_rule_confirm_beats_low_risk():
     # Deleting files by shortcut asks even when the decider says low risk.
-    lines = ("press shift+forwarddelete", "press shift+delete") if sys.platform == "win32" \
+    lines = (
+        ("press shift+forwarddelete", "press shift+delete")
+        if sys.platform == "win32"
         else ("press cmd+delete", "press cmd+shift+delete")
+    )
     for line in lines:
         assert run(SafetyGate(FakeDecider({"risk": 0})).check(parse_line(line))).action == "confirm", line
 
@@ -63,9 +66,11 @@ def test_decider_risk_threshold_and_normalization():
 
 def test_confirmation_cannot_be_split_or_padded():
     gate = SafetyGate(FakeDecider({"risk": 0}))
-    lines = ("press rightshift+forwarddelete", "press shift+control+forwarddelete",
-             "press shift+option+forwarddelete") if sys.platform == "win32" \
+    lines = (
+        ("press rightshift+forwarddelete", "press shift+control+forwarddelete", "press shift+option+forwarddelete")
+        if sys.platform == "win32"
         else ("press rightcmd+delete", "press cmd+a+delete", "press cmd+option+delete")
+    )
     for line in lines:
         assert run(gate.check(parse_line(line))).action == "confirm", line
 
