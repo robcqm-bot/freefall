@@ -1,4 +1,4 @@
-"""The experience store: opt-in opening, schema v1, round-trip, pruning, perms."""
+"""The experience store: opt-in opening, schema v2, round-trip, pruning, perms, FTS."""
 
 import sqlite3
 import sys
@@ -41,6 +41,7 @@ def make_row(**overrides):
         "duration_ms": 1234,
         "evidence_json": "[]",
         "metadata_json": "{}",
+        "steps_json": '[{"turn": 1, "line": "click 10 10", "verdict": "allow", "error": null}]',
     }
     row.update(overrides)
     return row
@@ -53,16 +54,18 @@ def test_open_for_runtime_is_none_when_disabled(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-def test_open_creates_schema_v1(tmp_path):
+def test_open_creates_schema_v2(tmp_path):
     cfg = Config(data_dir=str(tmp_path), experience_enabled=True, experience_retention_days=0)
     store = open_for_runtime(cfg)
     try:
         assert (tmp_path / "experience.sqlite").is_file()
         version = store._db.execute("PRAGMA user_version").fetchone()[0]
-        assert version == 1
+        assert version == 2
         names = {r[1] for r in store._db.execute("PRAGMA table_info(attempts)").fetchall()}
-        assert "steps_json" not in names  # arrives with the v2 migration (SF4)
+        assert "steps_json" in names
         assert "goal" in names and "verification_status" in names
+        assert store.fts is True  # FTS5 ships with CPython's sqlite3 on Windows/Linux
+        assert store._db.execute("SELECT COUNT(*) FROM attempts_fts").fetchone()[0] == 0
     finally:
         store.close()
 
@@ -79,6 +82,11 @@ def test_round_trip_all_fields(tmp_path):
             if name in ("ended_at", "started_at"):
                 continue
             assert value == row[name], name
+        # The FTS index carries the new attempt for lexical search.
+        hits = store._db.execute(
+            "SELECT attempt_id FROM attempts_fts WHERE attempts_fts MATCH 'downloads'"
+        ).fetchall()
+        assert [h[0] for h in hits] == [row["id"]]
     finally:
         store.close()
 
@@ -111,6 +119,7 @@ def test_prune_by_age_and_zero_disables(tmp_path):
         store._db.execute("UPDATE attempts SET ended_at = ? WHERE id = ?", (now - 91 * 86400, "a_" + "2" * 32))
         assert store.prune(now=now) == 1
         assert store._db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0] == 0
+        assert store._db.execute("SELECT COUNT(*) FROM attempts_fts").fetchone()[0] == 0  # index pruned too
     finally:
         store.close()
     fresh = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
