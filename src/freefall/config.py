@@ -96,6 +96,8 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         "log_sessions",
         "experience_enabled",
         "experience_retention_days",
+        "experience_top_k",
+        "experience_max_chars",
     }
 )
 
@@ -218,6 +220,10 @@ class Config:
     # 0 keeps them until the user deletes them.
     experience_enabled: bool = False
     experience_retention_days: int = 90
+    # Memory recall (SF5): how many past attempts may reach the planner and
+    # how large the untrusted memory block may be.
+    experience_top_k: int = 3
+    experience_max_chars: int = 1200
 
     key_envs: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_KEY_ENVS.items()})
     base_urls: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BASE_URLS))
@@ -388,6 +394,12 @@ def load_config(path: str | Path | None = None, overrides: dict[str, Any] | None
     days = cfg.experience_retention_days
     if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= 3650:
         raise ValueError("config 'experience_retention_days' must be an integer in 0..3650 (0 = keep until deleted)")
+    top_k = cfg.experience_top_k
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 10:
+        raise ValueError("config 'experience_top_k' must be an integer in 1..10")
+    max_chars = cfg.experience_max_chars
+    if isinstance(max_chars, bool) or not isinstance(max_chars, int) or not 200 <= max_chars <= 4000:
+        raise ValueError("config 'experience_max_chars' must be an integer in 200..4000")
     return cfg
 
 

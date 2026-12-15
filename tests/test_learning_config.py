@@ -76,6 +76,38 @@ def test_explicit_config_can_set_them(tmp_path):
     assert Path(cfg.data_dir) == tmp_path / "d"
 
 
+def test_recall_defaults_and_ranges(tmp_path):
+    cfg = load_config(_write(tmp_path / "d.toml", ""))
+    assert cfg.experience_top_k == 3
+    assert cfg.experience_max_chars == 1200
+    bad_top_k = ["0", "11", '"3"', "true"]
+    for i, value in enumerate(bad_top_k):
+        with pytest.raises(ValueError, match="experience_top_k"):
+            load_config(_write(tmp_path / f"k{i}.toml", f"experience_top_k = {value}\n"))
+    bad_max = ["199", "4001", '"1200"', "false", "1.5"]
+    for i, value in enumerate(bad_max):
+        with pytest.raises(ValueError, match="experience_max_chars"):
+            load_config(_write(tmp_path / f"m{i}.toml", f"experience_max_chars = {value}\n"))
+    ok = load_config(_write(tmp_path / "ok.toml", "experience_top_k = 1\nexperience_max_chars = 200\n"))
+    assert ok.experience_top_k == 1 and ok.experience_max_chars == 200
+
+
+def test_recall_env_overrides(monkeypatch, tmp_path):
+    monkeypatch.setenv("FREEFALL_EXPERIENCE_TOP_K", "5")
+    monkeypatch.setenv("FREEFALL_EXPERIENCE_MAX_CHARS", "300")
+    cfg = load_config(_write(tmp_path / "empty.toml", ""))
+    assert cfg.experience_top_k == 5 and cfg.experience_max_chars == 300
+
+
+def test_cwd_cannot_set_recall_keys(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys.modules["freefall.config"], "CONFIG_PATHS", [tmp_path / "absent-user.toml", CWD_CONFIG])
+    (tmp_path / "freefall.toml").write_text("experience_top_k = 9\nexperience_max_chars = 3500\n", encoding="utf-8")
+    cfg = load_config()
+    assert cfg.experience_top_k == 3 and cfg.experience_max_chars == 1200
+    assert "experience_top_k" in capsys.readouterr().err
+
+
 def test_field_defaults_direct():
     cfg = Config()
     assert cfg.experience_enabled is False
