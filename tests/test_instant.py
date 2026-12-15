@@ -24,6 +24,7 @@ from ws_test_server import socket_dir, ws_connection
 
 ZOOM_MODIFIER = "cmd" if local_platform() == "macos" else "control"
 
+
 # ------------------------------------------------------------------ grammar
 @pytest.mark.parametrize(
     "text, kind, extra",
@@ -182,7 +183,7 @@ def test_plan_lines_parse_and_pass_through_the_gate():
 def test_press_preserves_keys_through_command_parsing(chord, expected):
     intent = instant.match("press " + chord)
     assert intent is not None and intent.keys == expected
-    line, = instant.plan(intent, 640, 400)
+    (line,) = instant.plan(intent, 640, 400)
     cmd = parse_line(line)
     assert isinstance(cmd, Command) and cmd.args["keys"] == list(expected)
 

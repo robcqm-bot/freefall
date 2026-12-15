@@ -1,8 +1,8 @@
 """Lexical recall and the untrusted memory hint (SF5-T2, SF5-T3)."""
 
 import asyncio
-
 import json
+import sqlite3
 
 
 from freefall.experience import ExperienceStore, terms
@@ -310,7 +310,7 @@ def test_guide_never_calls_memory(tmp_path):
         return HINT
 
     brain, _ = make_brain_with_memory(tmp_path, memory=memory, guide=True)
-    result = asyncio.run(brain.run("how do I open it"))
+    asyncio.run(brain.run("how do I open it"))
     assert calls == []  # Guide never consults episodic memory
     assert brain.hints == []
 

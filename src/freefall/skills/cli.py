@@ -7,6 +7,7 @@ even while `skills_enabled` is false; only execution respects the flag.
 
 from __future__ import annotations
 
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -20,6 +21,7 @@ def run(args) -> int:
         "use": _use,
         "remove": _remove,
         "export": _export,
+        "draft": _draft,
     }.get(getattr(args, "skill_cmd", ""))
     if handler is None:
         print("error: unknown skill subcommand", file=sys.stderr)
@@ -138,4 +140,38 @@ def _export(args) -> int:
         print(f"exported to {out}")
         return 0
     print(exported)
+    return 0
+
+
+def _draft(args) -> int:
+    from ..config import load_config
+    from ..experience.store import open_existing
+    from .draft import DraftError, build_draft, write_draft
+
+    cfg = load_config(getattr(args, "config", None))
+    store = None
+    try:
+        store = open_existing(Path(cfg.data_dir) / "experience.sqlite")
+        if store is None:
+            print("error: no experience store", file=sys.stderr)
+            return 1
+        attempt = store.get(args.attempt)
+        manifest = build_draft(
+            attempt,
+            name=args.name,
+            version=args.version,
+            description=getattr(args, "description", None),
+        )
+        path = write_draft(manifest, args.out, force=getattr(args, "force", False))
+    except (DraftError, ValueError, OSError, sqlite3.Error) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        if store is not None:
+            store.close()
+    print(f"draft written to {path}")
+    print(
+        "warning: this draft is not verified or installed; review it, add checks if needed, "
+        "and install it explicitly with `freefall skill install`."
+    )
     return 0

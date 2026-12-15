@@ -43,7 +43,7 @@ from ..safety.killswitch import KillSwitch
 from ..tasks import TaskStore
 from ..telemetry import Telemetry
 from ..types import Frame
-from ..platforms import resolve_platform
+from ..platforms import local_platform, resolve_platform
 from .prompt import build_context, system_prompt
 
 DEICTIC = re.compile(r"\b(this|that|these|those|here|there|it)\b", re.I)
@@ -149,6 +149,8 @@ class RunResult:
     verified_p: float | None = None  # step_done probability when the model said done
     input_tokens: int | None = None  # summed provider-reported tokens; None when none report
     output_tokens: int | None = None
+    checks: list = field(default_factory=list)  # evaluated postconditions (SF8)
+    skills_used: list = field(default_factory=list)  # {"name", "version"} of expanded skills
 
 
 class Printer:
@@ -184,6 +186,9 @@ class CommandSink(Protocol):
     def release_all(self) -> list[OSEvent]: ...
 
 
+MAX_EXPANDED_PER_TURN = 50  # skill-expanded commands allowed in one turn
+
+
 class Brain:
     def __init__(
         self,
@@ -205,11 +210,20 @@ class Brain:
         pointer=None,
         elements=None,
         memory: Callable[[str], str | None] | None = None,
+        skills=None,
     ):
         # memory(task) -> past-experience hint (docs/learning.md). The hint
         # reaches the model as private context, never the run logs, and the
         # callback is the caller's: the Brain knows no SQLite.
         self.memory = memory
+        # skills: the SkillRuntime (docs/learning.md); None = no skills here.
+        # The Brain resolves and renders invocations but never executes them
+        # outside the normal gated command path.
+        self.skills = skills
+        self._skill_entries: list[str] = []
+        self._skill_hint: str | None = None
+        self._postconditions: list[dict] = []
+        self._check_results: list[dict] = []
         self.provider = provider
         # Pointer lane for `point "..."` lines; None = not available here.
         self.pointer = pointer
@@ -754,6 +768,7 @@ class Brain:
             app_client=self.cfg.app_client,
             draw=self.cfg.draw,
             draw_visible=self.cfg.draw_visible,
+            skills=bool(self._skill_entries),
         )
         messages = [Message("system", prompt), Message("user", context)]
         self.print(
@@ -803,6 +818,7 @@ class Brain:
         text_parts: list[str] = []
 
         done_queued = False
+        expanded_in_turn = [0]
 
         def handle(parsed: list, now: float, ls: float | None) -> None:
             nonlocal n_cmds, done_queued
@@ -818,6 +834,69 @@ class Brain:
                     self.print(f"rejected: {p.raw!r} ({p.reason})")
                     self.feedback.append(f"rejected {p.raw!r}: {p.reason}")
                     self._log("rejected", raw=p.raw, reason=p.reason)
+                    continue
+                if p.verb == "skill":
+                    if self.cfg.guide or self.skills is None:
+                        reason = "Guide mode never runs skills" if self.cfg.guide else "no skills are installed here"
+                        name = p.args.get("name", "")
+                        self.print(f"  REFUSED skill {name}: {reason}")
+                        self.feedback.append(f"skill {name} rejected: {reason}")
+                        self._log("skill_rejected", name=name, reason=reason)
+                        continue
+                    name = p.args.get("name", "")
+                    try:
+                        from ..skills.runtime import SkillRejected
+
+                        rendered = self.skills.resolve(
+                            name,
+                            p.args.get("params", {}),
+                            platform=self.cfg.platform,
+                            width=frame.width,
+                            height=frame.height,
+                        )
+                    except SkillRejected as exc:
+                        message = str(exc)[:300]
+                        self.print(f"  REFUSED skill {name}: {message}")
+                        self.feedback.append(f"skill {name} rejected: {message}")
+                        self._log("skill_rejected", name=name, reason=message)
+                        continue
+                    except Exception as exc:
+                        message = f"skill runtime failed ({type(exc).__name__})"
+                        self.print(f"  REFUSED skill {name}: {message}")
+                        self.feedback.append(f"skill {name} rejected: {message}")
+                        self._log("skill_rejected", name=name, reason=message)
+                        continue
+                    if expanded_in_turn[0] + len(rendered.commands) > MAX_EXPANDED_PER_TURN:
+                        message = f"would exceed the {MAX_EXPANDED_PER_TURN}-command limit for this turn"
+                        self.print(f"  REFUSED skill {name}: {message}")
+                        self.feedback.append(f"skill {name} rejected: {message}")
+                        self._log("skill_rejected", name=name, reason=message)
+                        continue
+                    self._log("skill_used", name=rendered.name, version=rendered.version)
+                    entry = {"name": rendered.name, "version": rendered.version}
+                    if entry not in self._skills_used:
+                        self._skills_used.append(entry)
+                    for check in rendered.postconditions:
+                        if check not in self._postconditions:
+                            self._postconditions.append(check)
+                    for cmd in rendered.commands:
+                        expanded_in_turn[0] += 1
+                        n_cmds += 1
+                        timing = ActionTiming(
+                            turn=turn,
+                            index=n_cmds,
+                            command=cmd.raw,
+                            frame_t=obs_t,
+                            request_t=request_t,
+                            headers_t=headers_t,
+                            line_start_t=ls if ls is not None else now,
+                            line_done_t=now,
+                        )
+                        self.print(f"cmd {turn}.{n_cmds}  {cmd.raw}  [{rendered.name} {rendered.version}]")
+                        context = f"Task: {self.task}\nRecent: {'; '.join(self.confirmed[-4:])}"
+                        assessment = asyncio.create_task(self.gate.assess(cmd, frame, context, under=self._under(cmd)))
+                        assessments.append(assessment)
+                        queue.put_nowait((cmd, timing, assessment))
                     continue
                 n_cmds += 1
                 t = ActionTiming(
@@ -1040,9 +1119,10 @@ class Brain:
         self.print(f"early step_done p={answers[0].probability:.2f} ({answers[0].latency_ms:.0f} ms)")
         return answers[0].probability
 
-    async def _verify_done(self, summary: str) -> float | None:
-        await self._settle()  # the done turn may have acted: judge the frame that shows it
-        if why := self._app_check():
+    async def _verify_done(self, summary: str, *, settled: bool = False, app_checked: bool = False) -> float | None:
+        if not settled:
+            await self._settle()  # the done turn may have acted: judge the frame that shows it
+        if not app_checked and (why := self._app_check()):
             self.print(f"done refused: {why}")
             self._log("done_check", ok=False, reason=why)
             self.feedback.append(f"You wrote done, but {why}. Check the screen and continue, or say what went wrong.")
@@ -1060,6 +1140,25 @@ class Brain:
         p = answers[0].probability
         self.print(f"step_done p={p:.2f} ({answers[0].backend}, {answers[0].latency_ms:.0f} ms)")
         return p
+
+    def _run_postconditions(self) -> list[dict]:
+        """Evaluate the accumulated postconditions and log type/result only."""
+        from ..skills.checks import evaluate_resolved_checks
+
+        results = evaluate_resolved_checks(self._postconditions)
+        self._check_results = results
+        for result in results:
+            self._log("postcondition", check_type=result.get("type"), passed=bool(result.get("passed")))
+        return results
+
+    def _list_skills(self) -> list[str]:
+        """Active, platform-compatible skills for the planner hint (§4.5)."""
+        try:
+            platform = self.cfg.platform or local_platform()
+            return self.skills.list_for(platform)
+        except Exception as exc:
+            self.print(f"skills listing failed: {type(exc).__name__}: {str(exc)[:120]}")
+            return []
 
     # -------------------------------------------------------------------- run
     async def run(self, task: str) -> RunResult:
@@ -1080,6 +1179,23 @@ class Brain:
         self.task = task
         self._input_tokens: int | None = None
         self._output_tokens: int | None = None
+        self._skills_used: list[dict] = []
+        self._postconditions = []
+        self._check_results = []
+        if self._skill_hint is not None:
+            # A reused Brain gets a fresh listing for this task, never a stale one.
+            for collection in (self.hints, self.private_hints):
+                while self._skill_hint in collection:
+                    collection.remove(self._skill_hint)
+            self._skill_hint = None
+        self._skill_entries = self._list_skills() if self.skills is not None and not self.cfg.guide else []
+        if self._skill_entries:
+            from ..skills.runtime import hint_block
+
+            block = hint_block(self._skill_entries)
+            self._skill_hint = block
+            self.hints.append(block)
+            self.private_hints.append(block)
         if self.memory is not None and not self.cfg.guide:
             # Read-only recall; a failing callback never touches the task.
             try:
@@ -1126,6 +1242,7 @@ class Brain:
                 and self.cfg.early_done_threshold is not None
                 and self.decider is not None
                 and not self.cfg.dry_run
+                and not self._postconditions
             ):
                 # Overlap: the planner starts on the same frame while step_done
                 # judges it; the planner's commands wait for the answer.
@@ -1144,7 +1261,7 @@ class Brain:
                     turn_task.cancel()
                     await asyncio.gather(turn_task, return_exceptions=True)
                     raise
-                if p is not None and p >= self.cfg.early_done_threshold:
+                if p is not None and p >= self.cfg.early_done_threshold and not self._postconditions:
                     turn_task.cancel()
                     await asyncio.gather(turn_task, return_exceptions=True)
                     self._hold = None
@@ -1153,6 +1270,10 @@ class Brain:
                     result.summary = f"verified complete by step_done (p={p:.2f}) without another planner turn"
                     turn -= 1  # that planner turn was abandoned before it acted
                     break
+                if p is not None and p >= self.cfg.early_done_threshold:
+                    # The overlapping turn expanded a skill with postconditions:
+                    # early completion is no longer proof; run the normal done path.
+                    self._log("early_done_discarded", turn=turn, p=p)
                 self._hold.set()
                 self._hold = None
             try:
@@ -1181,7 +1302,38 @@ class Brain:
                 break
             if self._done_summary is not None:
                 summary = self._done_summary
-                p = await self._verify_done(summary) if self.cfg.verify_done else None
+                p = None
+                settled = app_checked = False
+                if self._postconditions and not self.cfg.dry_run:
+                    await self._settle()
+                    settled = app_checked = True
+                    if why := self._app_check():
+                        self.print(f"done refused: {why}")
+                        self._log("done_check", ok=False, reason=why)
+                        self.feedback.append(
+                            f"You wrote done, but {why}. Check the screen and continue, or say what went wrong."
+                        )
+                        p = 0.0
+                    else:
+                        results = self._run_postconditions()
+                        failed = [r for r in results if not r.get("passed")]
+                        if failed:
+                            failed_types = sorted({r.get("type", "") for r in failed})
+                            names = ", ".join(failed_types)
+                            self.print(f"postcondition checks failed: {names}")
+                            self.feedback.append(
+                                f"Postcondition checks failed: {names}. The task is not complete; "
+                                "finish the remaining work before writing done."
+                            )
+                            if turn < self.cfg.max_turns:
+                                self._done_summary = None
+                                continue
+                            result.status = "unverified"
+                            result.summary = summary
+                            result.error = f"postcondition checks failed: {names}"
+                            break
+                if self.cfg.verify_done and p is None:
+                    p = await self._verify_done(summary, settled=settled, app_checked=app_checked)
                 result.verified_p = p
                 if self.cfg.verify_done and not self.cfg.dry_run and p is None:
                     # The action may have succeeded. A missing verdict is no reason to repeat it.
@@ -1227,6 +1379,8 @@ class Brain:
         result.timings = self.timings
         result.input_tokens = self._input_tokens
         result.output_tokens = self._output_tokens
+        result.checks = list(self._check_results) if result.status in ("done", "unverified") else []
+        result.skills_used = self._skills_used
         for t in self.timings:
             self._log("timing", **t.to_dict())
         self._log(

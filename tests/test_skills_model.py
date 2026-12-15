@@ -84,8 +84,6 @@ def test_every_allowed_verb_accepts_its_shape(verb, args):
         ({"steps": [{"verb": "open"}]}, "args"),
         ({"steps": [{"verb": "open", "args": {"text": "x"}, "extra": 1}]}, "exactly the keys"),
         ({"checks": []}, "unknown keys: checks"),
-        ({"preconditions": []}, "unknown keys: preconditions"),
-        ({"postconditions": []}, "unknown keys: postconditions"),
         ({"extra": True}, "unknown keys: extra"),
     ],
 )
@@ -256,3 +254,72 @@ def test_invalid_json_rejected(tmp_path):
     path.write_text("{not json", encoding="utf-8")
     with pytest.raises(ValueError, match="not valid UTF-8 JSON"):
         load_skill(path)
+
+
+# ------------------------------------------------------------------- checks
+@pytest.mark.parametrize(
+    "check_type, extra",
+    [
+        ("file_exists", {}),
+        ("file_absent", {}),
+        ("dir_exists", {}),
+        ("file_contains", {"text": "needle"}),
+    ],
+)
+def test_every_check_type_is_accepted(check_type, extra):
+    check = {"type": check_type, "path": "/tmp/example.txt", **extra}
+    skill = skill_from(manifest(preconditions=[check], postconditions=[check]))
+    assert skill.preconditions == (check,)
+    assert skill.postconditions == (check,)
+
+
+@pytest.mark.parametrize("path", ["/tmp/example", "C:\\Users\\jev\\x.txt", "\\\\server\\share\\x", "~/x"])
+def test_check_path_forms_accepted(path):
+    skill = skill_from(manifest(postconditions=[{"type": "file_exists", "path": path}]))
+    assert skill.postconditions[0]["path"] == path
+
+
+def test_checks_default_to_empty_when_absent():
+    skill = skill_from(manifest())
+    assert skill.preconditions == () and skill.postconditions == ()
+
+
+@pytest.mark.parametrize(
+    "checks, match",
+    [
+        ([{"type": "file_exists", "path": "relative/file"}], "absolute"),
+        ([{"type": "file_exists", "path": ""}], "1..4096"),
+        ([{"type": "file_exists", "path": "C:relative"}], "absolute"),
+        ([{"type": "file_exists", "path": "/tmp/bad\npath"}], "control"),
+        ([{"type": "file_contains", "path": "/tmp/x"}], "text"),
+        ([{"type": "file_exists", "path": "/tmp/x", "text": "nope"}], "only allowed"),
+        ([{"type": "unknown", "path": "/tmp/x"}], "type"),
+        ([{"type": "file_exists", "path": "/tmp/x", "extra": 1}], "unknown keys"),
+        ([{"type": "file_exists", "path": "/tmp/{missing}"}], "unknown parameter"),
+        ([{"type": "file_exists", "path": "/tmp/{bad-name}"}], "malformed"),
+        ([{"type": "file_exists", "path": "/tmp/" + "x" * 4096}], "4096"),
+        ([{"type": "file_contains", "path": "/tmp/x", "text": "x" * 4097}], "4096"),
+        ([{"type": "file_exists", "path": "/tmp/x"}] * 11, "at most 10"),
+        ("not-a-list", "list"),
+    ],
+)
+def test_invalid_checks(checks, match):
+    with pytest.raises(ValueError, match=match):
+        validate_skill(manifest(postconditions=checks))
+
+
+def test_check_placeholder_partial_interpolation_and_params():
+    data = manifest(
+        parameters=[{"name": "who", "type": "string", "required": True}],
+        postconditions=[
+            {"type": "file_contains", "path": "/tmp/{who}.txt", "text": "hello {who}"},
+        ],
+    )
+    skill = skill_from(data)
+    assert skill.postconditions[0]["path"] == "/tmp/{who}.txt"
+    assert skill.postconditions[0]["text"] == "hello {who}"
+
+
+def test_check_placeholder_in_text_needs_known_param():
+    with pytest.raises(ValueError, match="unknown parameter"):
+        validate_skill(manifest(postconditions=[{"type": "file_contains", "path": "/tmp/x", "text": "{nope}"}]))

@@ -23,6 +23,7 @@ def run(args) -> int:
         "show": _show,
         "forget": _forget,
         "search": _search,
+        "report": _report,
     }.get(getattr(args, "experience_cmd", ""))
     if handler is None:
         print("error: unknown experience subcommand", file=sys.stderr)
@@ -199,4 +200,35 @@ def _forget(args) -> int:
     finally:
         store.close()
     print(deleted)
+    return 0
+
+
+def _report(args) -> int:
+    from ..config import load_config
+    from .report import build_report, report_json, report_markdown, write_report_text
+
+    cfg = load_config(getattr(args, "config", None))
+    path = Path(cfg.data_dir) / "experience.sqlite"
+    fmt = getattr(args, "format", "md")
+    store = _open_for_management(args)
+    try:
+        report = build_report(
+            store,
+            store_path=path,
+            retention_days=cfg.experience_retention_days,
+        )
+    finally:
+        if store is not None:
+            store.close()
+    text = report_json(report) + "\n" if fmt == "json" else report_markdown(report)
+    out = getattr(args, "out", None)
+    if out:
+        try:
+            write_report_text(text, out)
+        except OSError as exc:
+            print(f"error: cannot write report: {exc.strerror or exc}", file=sys.stderr)
+            return 1
+        print(f"wrote {out}")
+    else:
+        sys.stdout.write(text)
     return 0

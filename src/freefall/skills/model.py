@@ -17,9 +17,12 @@ from typing import Any
 MAX_MANIFEST_BYTES = 64 * 1024
 MAX_STEPS = 20
 MAX_PARAMETERS = 8
+MAX_CHECKS = 10
 MAX_DESCRIPTION_CHARS = 240
 MAX_TEXT_OPEN_CHARS = 200
 MAX_TEXT_TYPE_CHARS = 2000
+MAX_CHECK_PATH_CHARS = 4096
+MAX_CHECK_TEXT_CHARS = 4096
 MAX_COORD = 1_000_000
 
 SCHEMA_VERSION = 1
@@ -50,11 +53,24 @@ VERB_ARGS: dict[str, dict[str, str]] = {
 }
 OPTIONAL_ARGS = {"button", "count"}
 ALL_VERBS = frozenset(VERB_ARGS)
+CHECK_TYPES = ("file_exists", "file_absent", "dir_exists", "file_contains")
 
 MANIFEST_KEYS = frozenset(
-    {"schema", "name", "version", "description", "platforms", "parameters", "allowed_verbs", "steps"}
+    {
+        "schema",
+        "name",
+        "version",
+        "description",
+        "platforms",
+        "parameters",
+        "allowed_verbs",
+        "steps",
+        "preconditions",
+        "postconditions",
+    }
 )
 PARAMETER_KEYS = frozenset({"name", "type", "required", "default", "max_chars", "values"})
+CHECK_KEYS = frozenset({"type", "path", "text"})
 
 
 def _bad(name: str | None, field_name: str, why: str) -> ValueError:
@@ -210,6 +226,60 @@ def _validate_step(step: Any, name: str, index: int, allowed_verbs: list[str], k
     return {"verb": verb, "args": _validate_args(verb, step.get("args"), name, known_params)}
 
 
+def _validate_placeholders(value: str, name: str, field_name: str, known_params: list[str]) -> None:
+    """Every `{param}` must name a declared parameter; stray braces are refused."""
+    for match in PLACEHOLDER_RE.finditer(value):
+        if match.group(1) not in known_params:
+            raise _bad(name, field_name, f"placeholder {match.group(0)!r} names an unknown parameter")
+    leftover = PLACEHOLDER_RE.sub("", value)
+    if "{" in leftover or "}" in leftover:
+        raise _bad(name, field_name, "contains a malformed placeholder")
+
+
+def _is_absolute_check_path(path: str) -> bool:
+    if path.startswith("~") or path.startswith("/") or path.startswith("\\\\"):
+        return True
+    return bool(re.match(r"^[A-Za-z]:[\\/]", path))
+
+
+def _validate_check(check: Any, name: str, section: str, index: int, known_params: list[str]) -> dict:
+    field_name = f"{section}[{index}]"
+    if not isinstance(check, dict):
+        raise _bad(name, field_name, "must be an object")
+    unknown = sorted(set(check) - CHECK_KEYS)
+    if unknown:
+        raise _bad(name, field_name, f"has unknown keys: {', '.join(unknown)}")
+    check_type = check.get("type")
+    if check_type not in CHECK_TYPES:
+        raise _bad(name, f"{field_name}.type", f"must be one of {list(CHECK_TYPES)}, got {check_type!r}")
+    path = check.get("path")
+    if not isinstance(path, str) or not 1 <= len(path) <= MAX_CHECK_PATH_CHARS:
+        raise _bad(name, f"{field_name}.path", f"must be a string of 1..{MAX_CHECK_PATH_CHARS} characters")
+    if _has_controls_or_newlines(path):
+        raise _bad(name, f"{field_name}.path", "must not contain newlines or control characters")
+    _validate_placeholders(path, name, f"{field_name}.path", known_params)
+    if not _is_absolute_check_path(path):
+        raise _bad(name, f"{field_name}.path", "must be an absolute host path (or start with ~)")
+    normalized: dict[str, Any] = {"type": check_type, "path": path}
+    if check_type == "file_contains":
+        if "text" not in check:
+            raise _bad(name, f"{field_name}.text", "is required for file_contains")
+        text = check.get("text")
+        if not isinstance(text, str) or len(text) > MAX_CHECK_TEXT_CHARS:
+            raise _bad(name, f"{field_name}.text", f"must be a string of at most {MAX_CHECK_TEXT_CHARS} characters")
+        _validate_placeholders(text, name, f"{field_name}.text", known_params)
+        normalized["text"] = text
+    elif "text" in check:
+        raise _bad(name, f"{field_name}.text", f"is only allowed for file_contains, not {check_type}")
+    return normalized
+
+
+def _validate_checks(value: Any, name: str, section: str, known_params: list[str]) -> tuple[dict, ...]:
+    if not isinstance(value, list) or len(value) > MAX_CHECKS:
+        raise _bad(name, section, f"must be a list of at most {MAX_CHECKS} checks")
+    return tuple(_validate_check(item, name, section, index, known_params) for index, item in enumerate(value))
+
+
 def validate_skill(data: Any) -> dict:
     """Validate one skill manifest object and return it normalized."""
     if not isinstance(data, dict):
@@ -217,7 +287,6 @@ def validate_skill(data: Any) -> dict:
     name = data.get("name", "<unknown>")
     unknown = sorted(set(data) - MANIFEST_KEYS)
     if unknown:
-        # checks (preconditions/postconditions) arrive in a later sprint.
         raise _bad(name, "keys", f"has unknown keys: {', '.join(unknown)}")
     if data.get("schema") != SCHEMA_VERSION:
         raise _bad(name, "schema", f"must be {SCHEMA_VERSION}")
@@ -264,6 +333,8 @@ def validate_skill(data: Any) -> dict:
         _validate_step(step, name, index, [v for v in allowed_verbs], known_params)
         for index, step in enumerate(steps_raw)
     ]
+    preconditions = _validate_checks(data.get("preconditions", []), name, "preconditions", known_params)
+    postconditions = _validate_checks(data.get("postconditions", []), name, "postconditions", known_params)
     return {
         "schema": SCHEMA_VERSION,
         "name": name,
@@ -273,6 +344,8 @@ def validate_skill(data: Any) -> dict:
         "parameters": tuple(parameters),
         "allowed_verbs": tuple(allowed_verbs),
         "steps": tuple(steps),
+        "preconditions": preconditions,
+        "postconditions": postconditions,
     }
 
 
@@ -287,6 +360,8 @@ class Skill:
     parameters: tuple[dict, ...]
     allowed_verbs: tuple[str, ...]
     steps: tuple[dict, ...]
+    preconditions: tuple[dict, ...] = ()
+    postconditions: tuple[dict, ...] = ()
     schema: int = SCHEMA_VERSION
 
 
@@ -328,4 +403,6 @@ def asdict_skill(skill: Skill) -> dict:
         "parameters": list(skill.parameters),
         "allowed_verbs": list(skill.allowed_verbs),
         "steps": list(skill.steps),
+        "preconditions": list(skill.preconditions),
+        "postconditions": list(skill.postconditions),
     }

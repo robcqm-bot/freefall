@@ -8,6 +8,7 @@ import sys
 import unicodedata
 import uuid
 from contextlib import AsyncExitStack
+from pathlib import Path
 from dataclasses import asdict
 from io import BytesIO
 
@@ -603,6 +604,15 @@ class Session:
         """planning=True: the provider writes the lines (a task), not the owner (`act`).
         model: a provider object to use instead of building one (instant commands)."""
         cfg = self.cfg
+        skills_rt = None
+        if getattr(cfg, "skills_enabled", False) and self.mode != "guide":
+            try:
+                from ..skills import SkillRegistry
+                from ..skills.runtime import SkillRuntime
+
+                skills_rt = SkillRuntime(SkillRegistry(Path(cfg.data_dir)))
+            except Exception:
+                skills_rt = None
         memory = None
         if self.experience is not None and self.mode != "guide":
             # Episodic memory (docs/learning.md): lexical recall of past
@@ -640,6 +650,7 @@ class Session:
             elements=self.elements if self.target_app and not self.local else None,
             telemetry=self.telemetry,
             memory=memory,
+            skills=skills_rt,
             config=BrainConfig(
                 dry_run=self.mode == "dry-run",
                 max_turns=cfg.max_turns,

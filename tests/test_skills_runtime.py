@@ -4,7 +4,6 @@ import json
 
 import pytest
 
-from freefall.commands import Command
 from freefall.skills import SkillRegistry
 from freefall.skills.runtime import SkillRejected, SkillRuntime
 
@@ -67,15 +66,25 @@ def test_render_round_trip_all_verbs(tmp_path):
         "move 50 60",
     ]
     assert [c.verb for c in rendered.commands] == [
-        "open", "type", "press", "wait", "scroll", "click", "double", "drag", "move",
+        "open",
+        "type",
+        "press",
+        "wait",
+        "scroll",
+        "click",
+        "double",
+        "drag",
+        "move",
     ]
     click = rendered.commands[5]
     assert (click.args["x"], click.args["y"]) == (10, 20)
 
 
 def test_click_defaults_render_left_once(tmp_path):
-    runtime = runtime_with(tmp_path, [manifest(name="one_click", allowed_verbs=["click"],
-                                               steps=[{"verb": "click", "args": {"x": 5, "y": 6}}])])
+    runtime = runtime_with(
+        tmp_path,
+        [manifest(name="one_click", allowed_verbs=["click"], steps=[{"verb": "click", "args": {"x": 5, "y": 6}}])],
+    )
     rendered = runtime.resolve("one_click", {}, platform="windows", width=800, height=600)
     assert list(rendered.lines) == ["click 5 6"]
     click = rendered.commands[0]
@@ -103,7 +112,9 @@ def test_string_parameter_default_and_missing_required(tmp_path):
 
 def test_choice_default_and_membership(tmp_path):
     data = manifest(
-        parameters=[{"name": "browser", "type": "choice", "required": False, "values": ["chrome", "edge"], "default": "edge"}],
+        parameters=[
+            {"name": "browser", "type": "choice", "required": False, "values": ["chrome", "edge"], "default": "edge"}
+        ],
         allowed_verbs=["open"],
         steps=[{"verb": "open", "args": {"text": "{browser}"}}],
     )
@@ -161,8 +172,11 @@ def test_tampered_manifest_revalidated_at_runtime(tmp_path):
     tmp = tmp_path / "skills" / "evil" / "1.0.0.json"
     tmp.parent.mkdir(parents=True)
     # Valid-looking manifest whose step sneaks in an unknown verb key.
-    tampered = manifest(name="evil", allowed_verbs=["wait"],
-                        steps=[{"verb": "wait", "args": {"ms": 100}}, {"verb": "open", "args": {"text": "X"}}])
+    tampered = manifest(
+        name="evil",
+        allowed_verbs=["wait"],
+        steps=[{"verb": "wait", "args": {"ms": 100}}, {"verb": "open", "args": {"text": "X"}}],
+    )
     tmp.write_text(json.dumps(tampered), encoding="utf-8")
     registry = SkillRegistry(tmp_path)
     (tmp_path / "skills" / "evil" / "active").write_text("1.0.0\n", encoding="utf-8")

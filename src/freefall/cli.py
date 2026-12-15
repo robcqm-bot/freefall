@@ -742,6 +742,17 @@ async def _run_async(args, cfg: Config) -> int:
                 store, task, platform=host_platform, top_k=cfg.experience_top_k, max_chars=cfg.experience_max_chars
             )
 
+    skills_rt = None
+    if cfg.skills_enabled:
+        try:
+            from .skills import SkillRegistry
+            from .skills.runtime import SkillRuntime
+
+            skills_rt = SkillRuntime(SkillRegistry(Path(cfg.data_dir)))
+        except Exception as exc:
+            out(f"warning: skills runtime unavailable ({type(exc).__name__}: {exc}); continuing without it")
+            skills_rt = None
+
     brain = Brain(
         provider=provider,
         decider=decider,
@@ -756,6 +767,7 @@ async def _run_async(args, cfg: Config) -> int:
         cursor=cursor_position,
         ax_chain=None if sys.platform == "win32" else element_chain,
         memory=memory_cb,
+        skills=skills_rt,
         config=BrainConfig(
             max_turns=cfg.max_turns,
             max_seconds=cfg.max_seconds,
@@ -1230,6 +1242,16 @@ def build_parser() -> argparse.ArgumentParser:
     ev_run.add_argument("--client", help="fixture suites: path to freefall-windows.exe")
     ev_run.add_argument("--fixture", help="fixture suites: path to freefall-fixture.exe")
     ev_run.set_defaults(func=eval_entry)
+    ev_compare = ev_sub.add_parser("compare", help="compare two evaluation reports for regressions")
+    ev_compare.add_argument("baseline", help="baseline report.json")
+    ev_compare.add_argument("candidate", help="candidate report.json")
+    ev_compare.add_argument(
+        "--allow-model-change",
+        action="store_true",
+        help="allow comparing reports with different provider/decider",
+    )
+    ev_compare.add_argument("--json", action="store_true", help="print the comparison as JSON")
+    ev_compare.set_defaults(func=eval_entry)
 
     def experience_entry(args):
         from .experience.cli import run as experience_run
@@ -1258,6 +1280,10 @@ def build_parser() -> argparse.ArgumentParser:
     ex_search.add_argument("query", help="natural-language query (>=3-char words are matched)")
     ex_search.add_argument("--limit", type=int, default=5, help="1..50 matches (default 5)")
     ex_search.set_defaults(func=experience_entry)
+    ex_report = ex_sub.add_parser("report", help="aggregate report without goals, summaries or errors")
+    ex_report.add_argument("--format", choices=["md", "json"], default="md", help="output format (default md)")
+    ex_report.add_argument("--out", help="write the report to this file (private on POSIX)")
+    ex_report.set_defaults(func=experience_entry)
 
     def skill_entry(args):
         from .skills.cli import run as skill_run
@@ -1291,6 +1317,14 @@ def build_parser() -> argparse.ArgumentParser:
     sk_export.add_argument("--version", help="a specific installed version (default: the active one)")
     sk_export.add_argument("--out", help="write to this file instead of stdout")
     sk_export.set_defaults(func=skill_entry)
+    sk_draft = sk_sub.add_parser("draft", help="write a reviewable skill draft from a verified attempt")
+    sk_draft.add_argument("--attempt", required=True, metavar="ID", help="verified attempt id (a_...)")
+    sk_draft.add_argument("--name", required=True, help="new skill name")
+    sk_draft.add_argument("--version", required=True, help="new skill version (x.y.z)")
+    sk_draft.add_argument("--out", required=True, metavar="PATH", help="output JSON file (never installed)")
+    sk_draft.add_argument("--description", help="description (default: generated from the attempt id)")
+    sk_draft.add_argument("--force", action="store_true", help="replace an existing output file")
+    sk_draft.set_defaults(func=skill_entry)
     return p
 
 

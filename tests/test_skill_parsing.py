@@ -31,7 +31,7 @@ def test_parameter_order_is_preserved():
         ("skill", "needs NAME"),
         ("skill Open_Downloads", "needs NAME"),
         ("skill open-downloads", "needs NAME"),
-        ('skill open_downloads folder=Downloads', 'param="value"'),
+        ("skill open_downloads folder=Downloads", 'param="value"'),
         ('skill open_downloads folder="Downloads" folder="Downloads"', "duplicate parameter"),
         ('skill open_downloads folder="Downloads" extra text', 'param="value"'),
         ('skill open_downloads (folder="Downloads")', 'param="value"'),
@@ -60,7 +60,7 @@ def test_skill_is_not_a_guide_or_mutating_verb():
 
 
 def test_bullets_fences_and_normal_commands_still_parse():
-    parsed = parse_all('- click 10 10\n```\nskill open_downloads\n```\n')
+    parsed = parse_all("- click 10 10\n```\nskill open_downloads\n```\n")
     kinds = [(p.verb, p.raw) for p in parsed if isinstance(p, Command)]
     assert kinds[0] == ("click", "click 10 10")
     assert kinds[1][0] == "skill"

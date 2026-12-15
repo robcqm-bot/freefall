@@ -93,7 +93,7 @@ class SkillRegistry:
         return skill_dir
 
     def _write_skill(self, name: str, version: str, canonical: str) -> None:
-        skill_dir = self._ensure_dirs(name)
+        self._ensure_dirs(name)
         target = self._version_path(name, version)
         _atomic_write(target, canonical + "\n")
         if sys.platform != "win32":

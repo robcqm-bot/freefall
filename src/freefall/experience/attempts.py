@@ -148,6 +148,11 @@ class _AttemptRecorder:
             metadata: dict = {}
             if steps_truncated:
                 metadata["steps_truncated"] = True
+            skills_used = getattr(result, "skills_used", None) or []
+            if skills_used:
+                metadata["skills"] = [
+                    {"name": s.get("name"), "version": s.get("version")} for s in skills_used if s.get("name")
+                ]
         else:
             kind, vstatus = "none", "not_applicable"
             summary = None
@@ -159,6 +164,7 @@ class _AttemptRecorder:
             metadata = {}
             input_tokens = output_tokens = None
             turns = 0
+            skills_used = []
         return {
             "id": "a_" + uuid.uuid4().hex,
             "session_id": self.context.session_id,

@@ -294,7 +294,6 @@ def test_cli_disabled_creates_no_store(tmp_path, monkeypatch):
 
 def test_cli_memory_callback_wiring(tmp_path, monkeypatch):
     """The CLI passes a recall callback when the store is enabled, None otherwise."""
-    captured = {}
 
     class RecordingBrain:
         instances = []

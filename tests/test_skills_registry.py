@@ -6,6 +6,7 @@ import sys
 import pytest
 
 from freefall.skills import SkillRegistry
+from freefall.skills.registry import RegistryError
 
 
 def manifest(name="open_downloads", version="1.0.0", **overrides):
@@ -130,9 +131,9 @@ def test_active_skills_filters_by_platform(tmp_path):
 def test_unsafe_names_and_versions_rejected_before_disk(tmp_path):
     registry = SkillRegistry(tmp_path)
     for bad in ("../evil", "a/b", "a\\b", "", "con"):
-        with pytest.raises(Exception):
+        with pytest.raises(RegistryError):
             registry._skill_dir(bad)
-        with pytest.raises(Exception):
+        with pytest.raises(RegistryError):
             registry._version_path("open_downloads", bad)
     assert list(tmp_path.rglob("*")) == []  # nothing was created on disk
 

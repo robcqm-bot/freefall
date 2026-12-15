@@ -7,8 +7,11 @@ from pathlib import Path
 
 
 def run(args) -> int:
-    if getattr(args, "eval_cmd", None) == "list":
+    command = getattr(args, "eval_cmd", None)
+    if command == "list":
         return _list()
+    if command == "compare":
+        return _compare(args)
     return _run(args)
 
 
@@ -105,3 +108,24 @@ def _run(args) -> int:
     )
     print(f"reports: {Path(out) / 'report.json'} and {Path(out) / 'report.md'}")
     return 0 if summary["failed"] == 0 and summary["infra_errors"] == 0 else 1
+
+
+def _compare(args) -> int:
+    import json
+
+    from .report import CompareError, compare_paths, markdown_comparison
+
+    try:
+        result = compare_paths(
+            args.baseline,
+            args.candidate,
+            allow_model_change=getattr(args, "allow_model_change", False),
+        )
+    except CompareError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if getattr(args, "json", False):
+        print(json.dumps(result, indent=2, sort_keys=True))
+    else:
+        sys.stdout.write(markdown_comparison(result))
+    return 0 if result["ok"] else 1
