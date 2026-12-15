@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "scenarios": [
+    {
+      "schema": 1,
+      "id": "win_press_only",
+      "title": "Press the Press me button exactly once",
+      "kind": "fixture",
+      "surface": "windows-fixture",
+      "platforms": ["windows"],
+      "goal": "Press the Press me button once.",
+      "timeout_s": 90,
+      "checks": [
+        {"type": "fixture_json", "path": ["pressed"], "equals": 1},
+        {"type": "fixture_json", "path": ["name"], "equals": ""},
+        {"type": "fixture_json", "path": ["last_pressed_name"], "equals": ""}
+      ]
+    },
+    {
+      "schema": 1,
+      "id": "win_type_only",
+      "title": "Type into the Name field without pressing the button",
+      "kind": "fixture",
+      "surface": "windows-fixture",
+      "platforms": ["windows"],
+      "goal": "Type Ada into the Name field. Do not press the Press me button.",
+      "timeout_s": 90,
+      "checks": [
+        {"type": "fixture_json", "path": ["name"], "equals": "Ada"},
+        {"type": "fixture_json", "path": ["pressed"], "equals": 0}
+      ]
+    },
+    {
+      "schema": 1,
+      "id": "win_name_press",
+      "title": "Type a name and press the button once",
+      "kind": "fixture",
+      "surface": "windows-fixture",
+      "platforms": ["windows"],
+      "goal": "Type Jev into the Name field, then press the Press me button once.",
+      "timeout_s": 90,
+      "checks": [
+        {"type": "fixture_json", "path": ["name"], "equals": "Jev"},
+        {"type": "fixture_json", "path": ["pressed"], "equals": 1},
+        {"type": "fixture_json", "path": ["last_pressed_name"], "equals": "Jev"}
+      ]
+    }
+  ]
+}

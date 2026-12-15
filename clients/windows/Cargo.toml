@@ -19,6 +19,9 @@ path = "src/bin/fixture.rs"
 
 [dependencies]
 freefall-client-core.workspace = true
+# Test-fixture only (src/bin/fixture.rs --status): JSON state file for the
+# evaluation harness. Already pinned in the workspace; no new external crate.
+serde_json.workspace = true
 
 # Microsoft's own projection of the Windows API, pinned exactly (Cargo.lock
 # holds every transitive crate with its checksum). Only the features used.

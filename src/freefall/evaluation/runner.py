@@ -54,16 +54,28 @@ def run_suite(
     out_dir: str | Path | None = None,
     host_platform: str | None = None,
     runs_dir: str | Path = "runs",
+    surface=None,
+    cfg=None,
+    allow_desktop: bool = False,
 ):
     """Run a packaged suite and write its report. Returns (report, out_dir).
 
     Exit-code mapping is the CLI's job: UsageError -> 2, any failed run -> 1.
+    `contract` suites run the built-in surface; `fixture` suites need the
+    caller to pass a surface, cfg, and allow_desktop=True.
     """
     if isinstance(repeats, bool) or not isinstance(repeats, int) or not 1 <= repeats <= 10:
         raise UsageError("repeats must be an integer in 1..10")
     if host_platform is None:
         host_platform = _host_platform()
     kind, scenarios = load_suite(suite_name)
+    if kind == "fixture":
+        if sys.platform != "win32":
+            raise UsageError("the windows-fixture suite requires Windows")
+        if not allow_desktop:
+            raise UsageError("fixture suites touch the real desktop; pass --allow-desktop")
+        if surface is None or cfg is None:
+            raise UsageError("fixture suites need a surface and a config")
     selected = [s for s in scenarios if host_platform in s.platforms]
     if not selected:
         raise UsageError(f"suite {suite_name!r} declares no scenario for host platform {host_platform!r}")
@@ -79,7 +91,10 @@ def run_suite(
     runs = []
     for repeat in range(1, repeats + 1):
         for scenario in selected:
-            runs.append(contract.run_contract(scenario, host_platform=host_platform, repeat=repeat))
+            if kind == "contract":
+                runs.append(contract.run_contract(scenario, host_platform=host_platform, repeat=repeat))
+            else:
+                runs.append(surface.run(scenario, cfg, out_dir, repeat=repeat))
     finished = time.time()
 
     passed = sum(1 for r in runs if r.outcome == "passed")
@@ -100,8 +115,8 @@ def run_suite(
         started_at=started,
         finished_at=finished,
         suite=suite_name,
-        provider=None,
-        decider=None,
+        provider=(cfg.provider if cfg is not None else None),
+        decider=(cfg.decider if cfg is not None else None),
         repeats=repeats,
         git_commit=_git_commit(),
         host={"os": platform.system(), "python": platform.python_version()},

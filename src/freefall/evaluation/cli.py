@@ -28,12 +28,59 @@ def _run(args) -> int:
     from .runner import UsageError, run_suite
 
     cfg = load_config(getattr(args, "config", None))
+    provider = getattr(args, "provider", None)
+    decider = getattr(args, "decider", None)
+    allow_desktop = getattr(args, "allow_desktop", False)
+    surface = None
+    if args.suite == "contract":
+        for flag, value in (
+            ("--provider", provider),
+            ("--decider", decider),
+            ("--allow-desktop", allow_desktop),
+            ("--client", getattr(args, "client", None)),
+            ("--fixture", getattr(args, "fixture", None)),
+        ):
+            if value:
+                print(f"error: {flag} is not valid for the contract suite", file=sys.stderr)
+                return 2
+    else:
+        from dataclasses import replace
+
+        if sys.platform != "win32":
+            print("error: the windows-fixture suite requires Windows", file=sys.stderr)
+            return 2
+        if not allow_desktop:
+            print("error: fixture suites act on the real desktop; pass --allow-desktop", file=sys.stderr)
+            return 2
+        if (provider or cfg.provider).startswith("fake:"):
+            print(
+                f"error: {provider or cfg.provider} cannot run the fixture suite; "
+                "fixture tasks need a real configured model (fakes are for tests and contract)",
+                file=sys.stderr,
+            )
+            return 2
+        from .surfaces.windows_fixture import WindowsFixtureSurface, resolve_binaries
+
+        try:
+            client, fixture = resolve_binaries(getattr(args, "client", None), getattr(args, "fixture", None))
+        except FileNotFoundError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        if decider:
+            cfg = replace(cfg, decider=decider)
+        if provider:
+            cfg = replace(cfg, provider=provider)
+        surface = WindowsFixtureSurface(client, fixture)
+
     try:
         evaluated, out = run_suite(
             args.suite,
             repeats=args.repeats,
             out_dir=getattr(args, "out", None),
             runs_dir=cfg.runs_dir,
+            surface=surface,
+            cfg=cfg if surface is not None else None,
+            allow_desktop=allow_desktop,
         )
     except UsageError as exc:
         print(f"error: {exc}", file=sys.stderr)

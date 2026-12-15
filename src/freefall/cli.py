@@ -1211,10 +1211,15 @@ def build_parser() -> argparse.ArgumentParser:
     ev_list = ev_sub.add_parser("list", help="list the packaged scenarios; runs nothing")
     ev_list.set_defaults(func=eval_entry)
     ev_run = ev_sub.add_parser("run", help="run one suite and write its report")
-    ev_run.add_argument("--suite", required=True, help="packaged suite name, e.g. contract")
+    ev_run.add_argument("--suite", required=True, help="packaged suite name: contract | windows-fixtures")
     ev_run.add_argument("--repeats", type=int, default=1, help="1..10 runs of every scenario")
     ev_run.add_argument("--out", help="output directory (default: runs/evals/<eval id>)")
     ev_run.add_argument("--json", action="store_true", help="also print the report JSON to stdout")
+    ev_run.add_argument("--allow-desktop", action="store_true", help="required by fixture suites (real desktop)")
+    ev_run.add_argument("--provider", help="fixture suites: model provider spec, e.g. openrouter:...")
+    ev_run.add_argument("--decider", help="fixture suites: decider spec (local fallback applies)")
+    ev_run.add_argument("--client", help="fixture suites: path to freefall-windows.exe")
+    ev_run.add_argument("--fixture", help="fixture suites: path to freefall-fixture.exe")
     ev_run.set_defaults(func=eval_entry)
     return p
 

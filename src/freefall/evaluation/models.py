@@ -20,6 +20,7 @@ VERIFICATION_STATUSES = ("unknown", "model_claimed", "verified", "unverified", "
 PLATFORMS = ("macos", "windows", "linux")
 
 SCENARIO_KEYS = frozenset({"schema", "id", "title", "kind", "platforms", "goal", "planner", "decider", "expect"})
+FIXTURE_KEYS = frozenset({"schema", "id", "title", "kind", "platforms", "surface", "goal", "timeout_s", "checks"})
 DECIDER_KEYS = frozenset({"addressed_to_agent", "step_done", "risk", "needs_replan", "target"})
 EXPECT_KEYS = frozenset(
     {
@@ -32,6 +33,8 @@ EXPECT_KEYS = frozenset(
         "posted_kinds_exclude",
     }
 )
+CHECK_KEYS = frozenset({"type", "path", "equals", "not_equals", "contains", "gte", "lte"})
+CHECK_OPERATORS = ("equals", "not_equals", "contains", "gte", "lte")
 
 
 def suites_dir() -> Path:
@@ -47,6 +50,15 @@ def validate_scenario(data: Any) -> dict:
     if not isinstance(data, dict):
         raise ValueError("scenario must be a JSON object")
     sid = data.get("id", "<no id>")
+    kind = data.get("kind")
+    if kind == "contract":
+        return _validate_contract(data, sid)
+    if kind == "fixture":
+        return _validate_fixture(data, sid)
+    raise _bad(sid, "kind", f"must be 'contract' or 'fixture', got {kind!r}")
+
+
+def _validate_contract(data: dict, sid: str) -> dict:
     unknown = sorted(set(data) - SCENARIO_KEYS)
     if unknown:
         raise _bad(sid, "keys", f"has unknown keys: {', '.join(unknown)}")
@@ -115,6 +127,74 @@ def validate_scenario(data: Any) -> dict:
     }
 
 
+def _validate_fixture(data: dict, sid: str) -> dict:
+    unknown = sorted(set(data) - FIXTURE_KEYS)
+    if unknown:
+        raise _bad(sid, "keys", f"has unknown keys: {', '.join(unknown)}")
+    if data.get("schema") != SCHEMA_VERSION:
+        raise _bad(sid, "schema", f"must be {SCHEMA_VERSION}")
+    sid = data["id"]
+    if not (isinstance(sid, str) and len(sid) >= 3 and len(sid) <= 64):
+        raise _bad(sid, "id", "must be a string of 3..64 characters")
+    import re
+
+    if not re.fullmatch(r"[a-z][a-z0-9_]{2,63}", sid):
+        raise _bad(sid, "id", "must match ^[a-z][a-z0-9_]{2,63}$")
+    title = data.get("title")
+    if not (isinstance(title, str) and title.strip()):
+        raise _bad(sid, "title", "must be a non-empty string")
+    if data.get("surface") != "windows-fixture":
+        raise _bad(sid, "surface", "must be 'windows-fixture'")
+    platforms = data.get("platforms")
+    if platforms != ["windows"]:
+        raise _bad(sid, "platforms", "must be exactly ['windows']")
+    goal = data.get("goal")
+    if not (isinstance(goal, str) and goal.strip()):
+        raise _bad(sid, "goal", "must be a non-empty string")
+    from ..instant import match
+
+    if match(goal, platform="windows") is not None:
+        raise _bad(sid, "goal", "is an instant command; fixture tasks must go through the model")
+    timeout_s = data.get("timeout_s", 90)
+    if isinstance(timeout_s, bool) or not isinstance(timeout_s, int) or not 10 <= timeout_s <= 120:
+        raise _bad(sid, "timeout_s", "must be an integer in 10..120")
+    checks = data.get("checks")
+    if not isinstance(checks, list) or not checks:
+        raise _bad(sid, "checks", "must be a non-empty list of fixture_json checks")
+    normalized = []
+    for check in checks:
+        if not isinstance(check, dict) or set(check) - CHECK_KEYS:
+            raise _bad(sid, "checks", f"each check must be an object with keys from {sorted(CHECK_KEYS)}")
+        if check.get("type") != "fixture_json":
+            raise _bad(sid, "checks", "each check must have type 'fixture_json'")
+        path = check.get("path")
+        if not isinstance(path, list) or not path or not all(isinstance(k, str) for k in path):
+            raise _bad(sid, "checks", "each check needs a non-empty 'path' list of keys")
+        operators = [op for op in CHECK_OPERATORS if op in check]
+        if len(operators) != 1:
+            raise _bad(sid, "checks", f"each check needs exactly one operator from {list(CHECK_OPERATORS)}")
+        op = operators[0]
+        value = check[op]
+        if op in ("gte", "lte") and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            raise _bad(sid, "checks", f"{op} needs a number")
+        if op == "contains" and not isinstance(value, str):
+            raise _bad(sid, "checks", "contains needs a string")
+        if op in ("equals", "not_equals") and isinstance(value, bool):
+            raise _bad(sid, "checks", f"{op} needs a string or number")
+        normalized.append({"type": "fixture_json", "path": list(path), op: value})
+    return {
+        "schema": SCHEMA_VERSION,
+        "id": sid,
+        "title": title,
+        "kind": "fixture",
+        "platforms": ("windows",),
+        "surface": "windows-fixture",
+        "goal": goal,
+        "timeout_s": timeout_s,
+        "checks": tuple(normalized),
+    }
+
+
 @dataclass(frozen=True)
 class Scenario:
     """One validated evaluation scenario."""
@@ -124,10 +204,13 @@ class Scenario:
     kind: str
     platforms: tuple[str, ...]
     goal: str
-    planner: tuple[str, ...]
+    planner: tuple[str, ...] = ()
     decider: dict[str, Any] = field(default_factory=dict)
     expect: dict[str, Any] = field(default_factory=dict)
     schema: int = SCHEMA_VERSION
+    surface: str | None = None
+    timeout_s: int | None = None
+    checks: tuple[dict, ...] = ()
 
 
 def scenario_from(data: Any) -> Scenario:
@@ -152,6 +235,7 @@ class EvalRun:
     turns: int
     commands: int
     notes: tuple[str, ...] = ()
+    privacy_verified: bool | None = None  # fixture surfaces; None = not applicable
 
 
 @dataclass(frozen=True)

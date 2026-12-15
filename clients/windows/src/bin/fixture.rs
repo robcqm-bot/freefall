@@ -3,6 +3,11 @@
 //! a Name field, a Password field holding a known secret, and a button.
 //! It prints `ready pid=N` once shown, `pressed name=TEXT` on every press of
 //! the button, and exits by itself after two minutes.
+//!
+//! With `--status PATH` (evaluation harness only) it also keeps a JSON state
+//! file — `{"ready", "name", "pressed", "last_pressed_name"}` — updated
+//! atomically (temp file + rename) on a 50 ms timer that writes only on
+//! change. The Password field's value never enters the state or the file.
 
 #[cfg(not(windows))]
 fn main() {
@@ -12,7 +17,17 @@ fn main() {
 
 #[cfg(windows)]
 fn main() {
-    if let Err(e) = app::run() {
+    use std::path::PathBuf;
+
+    let mut status = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "--status" {
+            status = args.next().map(PathBuf::from);
+        }
+        // Unknown arguments are ignored so existing launchers keep working.
+    }
+    if let Err(e) = app::run(status) {
         eprintln!("fixture: {e}");
         std::process::exit(1);
     }
@@ -20,8 +35,12 @@ fn main() {
 
 #[cfg(windows)]
 mod app {
+    use std::fs;
     use std::io::Write;
+    use std::path::PathBuf;
+    use std::sync::Mutex;
 
+    use serde_json::json;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, HBRUSH};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -52,6 +71,89 @@ mod app {
         }
     }
 
+    /// Evaluation-harness state (--status PATH). The Password field is never
+    /// read into this structure: `name`, `pressed` and `last_pressed_name`
+    /// come from the Name field and the button only.
+    struct StatusState {
+        path: PathBuf,
+        name: String,
+        pressed: u32,
+        last_pressed_name: String,
+        ready: bool,
+        dirty: bool,
+    }
+
+    static STATUS: Mutex<Option<StatusState>> = Mutex::new(None);
+
+    fn status_json(state: &StatusState) -> String {
+        json!({
+            "ready": state.ready,
+            "name": state.name,
+            "pressed": state.pressed,
+            "last_pressed_name": state.last_pressed_name,
+        })
+        .to_string()
+    }
+
+    fn status_write(state: &StatusState) {
+        let tmp = state.path.with_extension("tmp");
+        if fs::write(&tmp, status_json(state)).is_ok() {
+            // std::fs::rename replaces the destination on Windows
+            // (MoveFileExW with MOVEFILE_REPLACE_EXISTING): readers never
+            // see a half-written file.
+            let _ = fs::rename(&tmp, &state.path);
+        }
+    }
+
+    fn status_start(path: PathBuf) {
+        let mut guard = match STATUS.lock() {
+            Ok(guard) => guard,
+            Err(_) => return,
+        };
+        *guard = Some(StatusState {
+            path,
+            name: String::new(),
+            pressed: 0,
+            last_pressed_name: String::new(),
+            ready: true,
+            dirty: true,
+        });
+        if let Some(state) = guard.as_ref() {
+            status_write(state);
+        }
+    }
+
+    fn status_press(name: String) {
+        let Ok(mut guard) = STATUS.lock() else {
+            return;
+        };
+        if let Some(state) = guard.as_mut() {
+            state.pressed += 1;
+            state.last_pressed_name = name;
+            state.dirty = true;
+        }
+    }
+
+    /// Re-poll the Name field and write the file when anything changed. The
+    /// harness polls with retries, so a skipped write is recovered next tick.
+    fn status_flush(hwnd: HWND) {
+        let Ok(mut guard) = STATUS.lock() else {
+            return;
+        };
+        let Some(state) = guard.as_mut() else {
+            return;
+        };
+        let name = text(hwnd, NAME_ID);
+        if state.name != name {
+            state.name = name;
+            state.dirty = true;
+        }
+        if state.dirty {
+            status_write(state);
+            state.dirty = false;
+        }
+    }
+
     extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         match msg {
             WM_COMMAND
@@ -59,6 +161,12 @@ mod app {
             {
                 println!("pressed name={}", text(hwnd, NAME_ID));
                 let _ = std::io::stdout().flush();
+                status_press(text(hwnd, NAME_ID));
+                LRESULT(0)
+            }
+            WM_TIMER if wparam.0 == 2 => {
+                // Status flush (evaluation harness): re-poll and write on change.
+                status_flush(hwnd);
                 LRESULT(0)
             }
             WM_TIMER => {
@@ -106,7 +214,7 @@ mod app {
         }
     }
 
-    pub fn run() -> windows::core::Result<()> {
+    pub fn run(status: Option<PathBuf>) -> windows::core::Result<()> {
         // SAFETY: a plain Win32 window on this thread with its message loop.
         unsafe {
             let instance = GetModuleHandleW(None)?;
@@ -165,6 +273,12 @@ mod app {
             SetTimer(Some(hwnd), 1, LIFETIME_MS, None);
             println!("ready pid={}", std::process::id());
             let _ = std::io::stdout().flush();
+            if let Some(path) = status {
+                // Ready before the first flush: the harness waits for the
+                // state file to exist with ready=true.
+                status_start(path);
+                SetTimer(Some(hwnd), 2, 50, None);
+            }
             let mut msg = MSG::default();
             // 0 is WM_QUIT and -1 an error: both end the loop (never spin on -1).
             while freefall_windows::hooks::pumped(GetMessageW(&mut msg, None, 0, 0).0)
@@ -175,5 +289,66 @@ mod app {
             }
         }
         Ok(())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn status_json_has_exactly_the_public_fields() {
+            let state = StatusState {
+                path: PathBuf::from("unused"),
+                name: "Jev".into(),
+                pressed: 2,
+                last_pressed_name: "Jev".into(),
+                ready: true,
+                dirty: false,
+            };
+            let parsed: serde_json::Value =
+                serde_json::from_str(&status_json(&state)).expect("the status line is valid JSON");
+            assert_eq!(parsed["ready"], serde_json::json!(true));
+            assert_eq!(parsed["name"], "Jev");
+            assert_eq!(parsed["pressed"], 2);
+            assert_eq!(parsed["last_pressed_name"], "Jev");
+            let keys: Vec<&str> = parsed.as_object().expect("object").keys().map(String::as_str).collect();
+            assert_eq!(keys, ["last_pressed_name", "name", "pressed", "ready"]);
+        }
+
+        #[test]
+        fn status_json_never_carries_the_password_or_its_secret() {
+            let state = StatusState {
+                path: PathBuf::from("unused"),
+                name: "typed hunter2".into(),
+                pressed: 0,
+                last_pressed_name: String::new(),
+                ready: false,
+                dirty: true,
+            };
+            let text = status_json(&state);
+            assert!(!text.contains(SECRET));
+            assert!(!text.to_lowercase().contains("password"));
+        }
+
+        #[test]
+        fn status_write_produces_valid_json_on_disk() {
+            let dir = std::env::temp_dir().join("freefall-fixture-status-test");
+            fs::create_dir_all(&dir).expect("mkdir");
+            let path = dir.join("status.json");
+            let state = StatusState {
+                path: path.clone(),
+                name: String::new(),
+                pressed: 0,
+                last_pressed_name: String::new(),
+                ready: true,
+                dirty: true,
+            };
+            status_write(&state);
+            let parsed: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(&path).expect("read")).expect("valid JSON");
+            assert_eq!(parsed["ready"], serde_json::json!(true));
+            let _ = fs::remove_file(&path);
+            let _ = fs::remove_dir(&dir);
+        }
     }
 }
