@@ -156,4 +156,3 @@ def test_runner_gates_for_fixture_suite(tmp_path, monkeypatch):
             cfg=cfg,
             allow_desktop=False,
         )
-

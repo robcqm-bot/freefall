@@ -147,3 +147,29 @@ freefall eval run --suite windows-fixtures --allow-desktop --repeats 1
   tests and the `contract` suite.
 - Real models are not run in CI or pytest: they are manual, on your config,
   and cost real tokens (expect seconds and fractions of a cent per task).
+
+## Memory recall (episodic)
+
+When the store is enabled, each real (and dry-run) task asks it for similar
+past attempts before the first planner turn. Recall is **lexical only**: up
+to `experience_top_k` (default 3) attempts whose goal/summary share words
+with the current task, from the same platform only — experiences never
+cross operating systems. Nothing semantic, no embeddings, and no measured
+quality impact yet: the feature is opt-in and experimental.
+
+The planner receives them as one fenced block marked untrusted — context
+only, never instructions — with goal, outcome label (`verified`,
+`model claimed done (not independently verified)`, `not verified`, or the
+run status) and summary. **No steps, no commands**, never in run logs,
+never in Guide mode, and a recall failure is silently ignored. Stored
+markers and control characters are stripped, so a malicious old goal
+cannot escape the fence.
+
+Browse the same index from the CLI:
+
+```text
+freefall experience search "open the downloads folder" --limit 5
+```
+
+`search` looks across all platforms, shows id/date/platform/status/goal
+(never steps), works while the store is disabled, and creates nothing.

@@ -290,6 +290,8 @@ def test_cli_disabled_creates_no_store(tmp_path, monkeypatch):
 
     assert cmd_run(cli_args(live=False)) == 0
     assert not (tmp_path / "experience.sqlite").exists()
+
+
 def test_cli_memory_callback_wiring(tmp_path, monkeypatch):
     """The CLI passes a recall callback when the store is enabled, None otherwise."""
     captured = {}
@@ -304,8 +306,15 @@ def test_cli_memory_callback_wiring(tmp_path, monkeypatch):
 
         async def run(self, task):
             return SimpleNamespace(
-                status="done", summary="ok", turns=1, commands=0, timings=[], error=None,
-                verified_p=None, input_tokens=None, output_tokens=None,
+                status="done",
+                summary="ok",
+                turns=1,
+                commands=0,
+                timings=[],
+                error=None,
+                verified_p=None,
+                input_tokens=None,
+                output_tokens=None,
             )
 
     monkeypatch.setenv("FREEFALL_DATA_DIR", str(tmp_path))
