@@ -298,7 +298,12 @@ def test_brain_rejects_browser_origins_and_bad_handshakes(monkeypatch):
                     assert ws.close_code == 1008
         finally:
             task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            # Surface the serve task's own failure instead of swallowing it:
+            # cancellation is expected here, any other exception is real.
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
     with socket_dir() as directory:
         asyncio.run(run())
@@ -554,7 +559,11 @@ def test_port_probes_do_not_log_handshake_tracebacks(monkeypatch):
             assert records[0].exc_info is not None
         finally:
             task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            # Surface the serve task's own failure instead of swallowing it.
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
     try:
         with socket_dir() as directory:
