@@ -20,6 +20,8 @@ from ..redact import redact
 MAX_GOAL_CHARS = 2000
 MAX_SUMMARY_CHARS = 500
 MAX_ERROR_CHARS = 500
+MAX_STEP_CHARS = 4000
+MAX_STEPS = 200
 
 
 @dataclass(frozen=True)
@@ -90,6 +92,23 @@ def _clip(text: str | None, limit: int) -> str | None:
     return redact(text)[:limit]
 
 
+def _steps(timings: list) -> tuple[list[dict], bool]:
+    """Planned command steps in execution order (architecture §3.7), each
+    line redacted and capped; over MAX_STEPS the tail is dropped and the
+    caller flags it in metadata."""
+    steps = [
+        {"turn": t.turn, "line": t.command, "verdict": t.extra.get("verdict"), "error": t.extra.get("error")}
+        for t in timings
+    ]
+    truncated = len(steps) > MAX_STEPS
+    kept = steps[:MAX_STEPS]
+    for step in kept:
+        step["line"] = redact(step["line"] or "")[:MAX_STEP_CHARS]
+        if step["error"]:
+            step["error"] = redact(step["error"])[:MAX_STEP_CHARS]
+    return kept, truncated
+
+
 class _AttemptRecorder:
     """Collects one attempt row and writes it at most once, best-effort."""
 
@@ -120,10 +139,15 @@ class _AttemptRecorder:
             )
             summary = result.summary
             error_text = result.error
-            counters = _counters(result.timings or [])
+            timings = result.timings or []
+            counters = _counters(timings)
+            steps, steps_truncated = _steps(timings)
             input_tokens = getattr(result, "input_tokens", None)
             output_tokens = getattr(result, "output_tokens", None)
             turns = result.turns
+            metadata: dict = {}
+            if steps_truncated:
+                metadata["steps_truncated"] = True
         else:
             kind, vstatus = "none", "not_applicable"
             summary = None
@@ -131,6 +155,8 @@ class _AttemptRecorder:
             counters = dict.fromkeys(
                 ("commands", "commands_allowed", "commands_confirmed", "commands_denied", "command_errors", "steps"), 0
             )
+            steps = []
+            metadata = {}
             input_tokens = output_tokens = None
             turns = 0
         return {
@@ -158,7 +184,8 @@ class _AttemptRecorder:
             "ended_at": ended_at,
             "duration_ms": max(0, int((ended_at - self.started_at) * 1000)),
             "evidence_json": json.dumps(_evidence(result) if result is not None else []),
-            "metadata_json": "{}",
+            "metadata_json": json.dumps(metadata),
+            "steps_json": json.dumps(steps),
         }
 
     def _write(self, result, run_status: str | None = None, error: Exception | None = None) -> None:

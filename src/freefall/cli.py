@@ -1221,6 +1221,30 @@ def build_parser() -> argparse.ArgumentParser:
     ev_run.add_argument("--client", help="fixture suites: path to freefall-windows.exe")
     ev_run.add_argument("--fixture", help="fixture suites: path to freefall-fixture.exe")
     ev_run.set_defaults(func=eval_entry)
+
+    def experience_entry(args):
+        from .experience.cli import run as experience_run
+
+        return experience_run(args)
+
+    ex = sub.add_parser("experience", help="manage the local attempt store (docs/learning.md)")
+    ex_sub = ex.add_subparsers(dest="experience_cmd", required=True)
+    ex_sub.add_parser("status", help="enabled flag, store path, schema version, row count and age span").set_defaults(
+        func=experience_entry
+    )
+    ex_list = ex_sub.add_parser("list", help="latest attempts, newest first")
+    ex_list.add_argument("--limit", type=int, default=20, help="1..200 rows (default 20)")
+    ex_list.set_defaults(func=experience_entry)
+    ex_show = ex_sub.add_parser("show", help="one attempt as JSON, steps and evidence included")
+    ex_show.add_argument("id", help="attempt id, e.g. a_0123abc...")
+    ex_show.set_defaults(func=experience_entry)
+    ex_forget = ex_sub.add_parser("forget", help="delete attempts (exactly one target; --yes required)")
+    targets = ex_forget.add_mutually_exclusive_group(required=True)
+    targets.add_argument("--id", help="delete this attempt id")
+    targets.add_argument("--all", action="store_true", help="delete every attempt")
+    targets.add_argument("--before", metavar="YYYY-MM-DD", help="delete attempts ended before this UTC date")
+    ex_forget.add_argument("--yes", action="store_true", help="confirm the deletion")
+    ex_forget.set_defaults(func=experience_entry)
     return p
 
 

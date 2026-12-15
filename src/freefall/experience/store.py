@@ -169,12 +169,18 @@ class ExperienceStore:
             db.execute(_ATTEMPTS_SCHEMA)
             for index in _INDEXES:
                 db.execute(index)
-            self.fts = self._try_create_fts()
             db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             db.commit()
+            self.fts = self._try_create_fts()
             return
         if version < SCHEMA_VERSION:
             self._migrate_v1_to_v2(db)
+        # Every reopen (management CLI, a second process) must know the index
+        # exists, or deletes and prunes would leave FTS rows behind.
+        if not self.fts:
+            self.fts = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'attempts_fts'"
+            ).fetchone() is not None
 
     def _migrate_v1_to_v2(self, db: sqlite3.Connection) -> None:
         """v1 (no steps_json, no FTS) -> v2, keeping every row."""
