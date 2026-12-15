@@ -147,6 +147,8 @@ class RunResult:
     timings: list[ActionTiming] = field(default_factory=list)
     error: str | None = None
     verified_p: float | None = None  # step_done probability when the model said done
+    input_tokens: int | None = None  # summed provider-reported tokens; None when none report
+    output_tokens: int | None = None
 
 
 class Printer:
@@ -873,6 +875,13 @@ class Brain:
         ttft = None
         if pt is not None and pt.first_token_at is not None:
             ttft = (pt.first_token_at - pt.request_start) * 1000
+        # Sum provider-reported tokens across turns; a provider that does not
+        # report must not turn the running total into zero.
+        for attr in ("input_tokens", "output_tokens"):
+            value = getattr(pt, attr, None)
+            if isinstance(value, int) and value >= 0:
+                total = getattr(self, f"_{attr}")
+                setattr(self, f"_{attr}", value if total is None else total + value)
         self._log(
             "turn_done",
             turn=turn,
@@ -1064,6 +1073,8 @@ class Brain:
 
     async def _run(self, task: str) -> RunResult:
         self.task = task
+        self._input_tokens: int | None = None
+        self._output_tokens: int | None = None
         start = self.clock.now()
         if self.tasks.active() is None:
             self.tasks.add(task, activate=True)
@@ -1199,6 +1210,8 @@ class Brain:
         if released:
             self.print(f"released held input: {' '.join(e.describe() for e in released)}")
         result.timings = self.timings
+        result.input_tokens = self._input_tokens
+        result.output_tokens = self._output_tokens
         for t in self.timings:
             self._log("timing", **t.to_dict())
         self._log(
