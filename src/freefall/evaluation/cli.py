@@ -24,7 +24,6 @@ def _list() -> int:
 
 def _run(args) -> int:
     from ..config import load_config
-    from .models import load_suite
     from .report import report_json
     from .runner import UsageError, run_suite
 

@@ -100,9 +100,7 @@ def validate_scenario(data: Any) -> dict:
         if key in expect and (not isinstance(expect[key], int) or isinstance(expect[key], bool) or expect[key] < 0):
             raise _bad(sid, f"expect.{key}", "must be a non-negative integer")
     for key in ("posted_kinds_include", "posted_kinds_exclude"):
-        if key in expect and (
-            not isinstance(expect[key], list) or not all(isinstance(k, str) for k in expect[key])
-        ):
+        if key in expect and (not isinstance(expect[key], list) or not all(isinstance(k, str) for k in expect[key])):
             raise _bad(sid, f"expect.{key}", "must be a list of event-kind strings")
     return {
         "schema": SCHEMA_VERSION,
@@ -185,7 +183,7 @@ def load_suite(name: str) -> tuple[str, tuple[Scenario, ...]]:
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"suite {name!r} cannot be read: {exc}") from exc
     if not isinstance(data, dict) or set(data) != {"schema", "scenarios"}:
-        raise ValueError(f"suite {name!r} must be {{\"schema\": 1, \"scenarios\": [...]}}")
+        raise ValueError(f'suite {name!r} must be {{"schema": 1, "scenarios": [...]}}')
     if data["schema"] != SCHEMA_VERSION:
         raise ValueError(f"suite {name!r}: schema must be {SCHEMA_VERSION}")
     raw = data["scenarios"]

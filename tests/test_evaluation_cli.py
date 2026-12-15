@@ -85,7 +85,10 @@ def test_packaged_suite_unmodified_by_failing_test(tmp_path, monkeypatch, capsys
     test_failing_scenario_returns_one(monkeypatch, tmp_path, capsys)
     after = load_suite("contract")
     assert [s.id for s in after[1]] == [s.id for s in before[1]]
-    assert after[1][0].expect == {"run_status": "done", "verification_kind": "model",
-                                  "verification_status": "model_claimed",
-                                  "posted_kinds_include": ["mouse_move", "mouse_down", "mouse_up"],
-                                  "posted_kinds_exclude": ["unicode"]}
+    assert after[1][0].expect == {
+        "run_status": "done",
+        "verification_kind": "model",
+        "verification_status": "model_claimed",
+        "posted_kinds_include": ["mouse_move", "mouse_down", "mouse_up"],
+        "posted_kinds_exclude": ["unicode"],
+    }

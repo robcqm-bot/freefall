@@ -64,3 +64,22 @@ deletion yet; to forget everything now, quit Freefall and delete
 - A task started through Live delegation is recorded with
   `user_started = 0`.
 - If the store cannot be opened, Freefall warns once and runs without it.
+
+## Evaluation suites
+
+`freefall eval list` prints the packaged evaluation suites; `freefall eval run
+--suite contract` runs one and writes a report.
+
+- A **contract scenario** checks the brain's behavior, not model quality: the
+  real planner loop runs with a scripted provider, a scripted decider and a
+  dry-run backend — no network, no capture, no input injection, on any OS.
+  Scenario expectations pin run status, verification outcome, denied commands
+  and which input events may (or may not) be produced.
+- Reports go to `runs/evals/<eval id>/report.json` and `report.md` (private
+  directories/files). They contain ids, outcomes and counters only: no model
+  text, no frames, no keys.
+- `--json` prints the report to stdout; `--repeats N` (1..10) runs every
+  scenario N times; the exit code is 0 when everything passes, 1 when a
+  scenario fails and 2 for usage errors.
+- CI and pytest only use these offline suites. Runs with a real model are
+  manual (added in a later release: real desktop-fixture suites).
