@@ -624,3 +624,35 @@ def test_push_to_talk_over_the_cap_says_so_and_sends_nothing(monkeypatch):
 
     asyncio.run(run())
     assert sent == []
+
+
+def test_session_records_attempts_for_acting_tasks(tmp_path, monkeypatch):
+    monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: FakeProvider(script=['done "ok"\n']))
+
+    async def run():
+        async with client("background") as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            from freefall.experience import ExperienceStore
+
+            s.experience = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
+            try:
+                await send(ws, "input.text.append", text="find the cheapest flight to Lisbon")
+                done_line = (await until(ws, "computer.commands"))["cmds"][0]
+                assert done_line["line"] == 'done "ok"'
+                await ack(ws, done_line)
+                await until(ws, "task.updated", state="done")
+                cur = s.experience._db.execute("SELECT * FROM attempts")
+                names = [d[0] for d in cur.description]
+                rows_ = cur.fetchall()
+                assert len(rows_) == 1
+                row = dict(zip(names, rows_[0]))
+                assert row["session_id"] == s.id
+                assert row["task_id"] is not None
+                assert row["mode"] == "background"
+                assert row["provider"] == "fake:scripted"
+                assert row["run_status"] == "done"
+                assert row["user_started"] == 1
+            finally:
+                s.experience.close()
+
+    asyncio.run(run())

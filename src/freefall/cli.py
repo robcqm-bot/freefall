@@ -763,6 +763,30 @@ async def _run_async(args, cfg: Config) -> int:
                 + ("; your input pauses the agent" if live else "")
             )
 
+    store = None
+    if cfg.experience_enabled:
+        try:
+            from .experience import open_for_runtime
+
+            store = open_for_runtime(cfg)
+        except Exception as exc:
+            out(f"warning: experience store unavailable ({type(exc).__name__}: {exc}); continuing without it")
+    context = None
+    if store is not None:
+        from .experience import AttemptContext
+        from .platforms import resolve_platform
+
+        context = AttemptContext(
+            session_id=tele.session_id,
+            task_id=None,
+            platform=resolve_platform(None),
+            mode="live",
+            provider=provider.name,
+            decider=getattr(decider, "name", decider_spec),
+            user_started=True,
+            target_app=None,
+        )
+
     task_text = args.text
     voice_task = None
     try:
@@ -787,7 +811,14 @@ async def _run_async(args, cfg: Config) -> int:
             out("nothing to do: pass --text or --voice/--voice-file")
             return 2
         out(f"task: {task_text}")
-        result = await brain.run(task_text)
+        if store is not None and live:
+            from .experience import record_attempt
+
+            async with record_attempt(store, context, task_text) as rec:
+                result = await brain.run(task_text)
+                rec.finish(result)
+        else:
+            result = await brain.run(task_text)
     except KeyboardInterrupt:
         killswitch.trigger("Ctrl+C")
         raise
@@ -799,6 +830,8 @@ async def _run_async(args, cfg: Config) -> int:
         if voice_task:
             voice_task.cancel()
         await aclose_all()
+        if store:
+            store.close()
 
     if result.status == "unverified":
         out(

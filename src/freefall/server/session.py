@@ -223,6 +223,18 @@ class Session:
             from ..telemetry import Telemetry
 
             self.telemetry = Telemetry(cfg.runs_dir, self.clock, session_id=self.id)
+        self.experience = None  # local attempt store (docs/learning.md); opt-in
+        if getattr(cfg, "experience_enabled", False):
+            try:
+                from ..experience import open_for_runtime
+
+                self.experience = open_for_runtime(cfg)
+            except Exception as exc:
+                print(
+                    f"warning: experience store unavailable ({type(exc).__name__}: {exc}); continuing without it",
+                    file=sys.stderr,
+                    flush=True,
+                )
 
     async def emit(self, kind, **data):
         if self.ws is not None:
@@ -733,7 +745,24 @@ class Session:
                 await self.fresh()
                 self.planning = b
                 try:
-                    result = await b.run(t.title)
+                    if self.experience is not None and self.mode in ("background", "drive"):
+                        from ..experience import AttemptContext, record_attempt
+
+                        context = AttemptContext(
+                            session_id=self.id,
+                            task_id=t.id,
+                            platform=resolve_platform(self.platform),
+                            mode=self.mode,
+                            provider=getattr(b.provider, "name", ""),
+                            decider=getattr(b.decider, "name", ""),
+                            user_started=t.id in self.user_tasks,
+                            target_app=self.target_app,
+                        )
+                        async with record_attempt(self.experience, context, t.title) as rec:
+                            result = await b.run(t.title)
+                            rec.finish(result)
+                    else:
+                        result = await b.run(t.title)
                 finally:
                     self.planning = None
             if b.cfg.guide:
@@ -1022,6 +1051,8 @@ class Session:
         async with AsyncExitStack() as cleanup:
             if self.telemetry:
                 cleanup.callback(self.telemetry.close)
+            if self.experience:
+                cleanup.callback(self.experience.close)
             cleanup.callback(self.tasks.close)
             if self.capture:
                 cleanup.callback(self.capture.stop)
