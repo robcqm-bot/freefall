@@ -64,6 +64,7 @@ VERBS = {
     "open",
     "ink",
     "copy",
+    "skill",
 } | INK_VERBS
 VERB_ALIASES = {
     "doubleclick": "double",
@@ -503,6 +504,35 @@ def parse_line(
                 return bad(f"task {sub} needs a numeric ID")
             return Command("task", {"op": sub, "id": int(tid)}, raw, index)
         return bad("task needs add|activate|done")
+
+    if verb == "skill":
+        # skill NAME [param="value" ...]: runs in the brain, never the client.
+        m2 = re.fullmatch(r"([a-z][a-z0-9_]{2,31})(?:\s+(.*))?", rest)
+        if m2 is None:
+            if m.group(1)[0].isupper():
+                return None  # "Skill the model..." is prose, not an invocation
+            return bad('skill needs NAME [param="value" ...]')
+        name = m2.group(1)
+        tail = m2.group(2) or ""
+        params: dict[str, str] = {}
+        pos = 0
+        end = len(tail)
+        while pos < end:
+            while pos < end and tail[pos] == " ":
+                pos += 1
+            if pos >= end:
+                break
+            pm = re.match(r'([a-z][a-z0-9_]{0,23})="((?:[^"\\]|\\.)*)"', tail[pos:])
+            if pm is None:
+                if m.group(1)[0].isupper():
+                    return None  # "Skill the dog..." reads as prose, not params
+                return bad('skill parameters look like param="value"')
+            key = pm.group(1)
+            if key in params:
+                return bad(f"duplicate parameter {key!r}")
+            params[key] = _unquote('"' + pm.group(2) + '"')
+            pos += pm.end()
+        return Command("skill", {"name": name, "params": params}, raw, index)
 
     return None
 
