@@ -44,9 +44,7 @@ def result(status="done", verified_p=None, timings=None, summary="ok", error=Non
 
 
 def last_row(store):
-    row = store._db.execute(
-        "SELECT * FROM attempts ORDER BY ended_at DESC, id DESC LIMIT 1"
-    ).fetchone()
+    row = store._db.execute("SELECT * FROM attempts ORDER BY ended_at DESC, id DESC LIMIT 1").fetchone()
     names = [d[0] for d in store._db.execute("SELECT * FROM attempts LIMIT 0").description]
     return dict(zip(names, row))
 
@@ -82,6 +80,7 @@ def test_normal_result_inserts_counters_and_tokens(tmp_path, monkeypatch):
     remember_env("TEST_API_KEY")
     store = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
     try:
+
         async def run():
             async with record_attempt(store, CTX, f"goal with {REMEMBERED_KEY} inside") as rec:
                 rec.finish(
@@ -110,6 +109,7 @@ def test_normal_result_inserts_counters_and_tokens(tmp_path, monkeypatch):
 def test_tokens_absent_are_null(tmp_path):
     store = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
     try:
+
         async def run():
             async with record_attempt(store, CTX, "g") as rec:
                 rec.finish(result(tokens=False))
@@ -127,7 +127,8 @@ def test_timeout_and_stop_are_recorded_and_reraised(tmp_path, exc, expected):
     try:
 
         async def run():
-            async with record_attempt(store, CTX, "g") as rec:
+            with_record = record_attempt(store, CTX, "g")
+            async with with_record:
                 raise exc
 
         with pytest.raises(exc):
@@ -202,6 +203,7 @@ def test_summary_and_error_are_redacted(tmp_path, monkeypatch):
 def test_missing_checks_attribute_treated_as_empty(tmp_path):
     store = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
     try:
+
         async def run():
             async with record_attempt(store, CTX, "g") as rec:
                 rec.finish(result(status="done", verified_p=None))

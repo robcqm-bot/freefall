@@ -24,9 +24,7 @@ class TokenProvider:
         self.inner = inner
         self.per_turn = list(per_turn)
         self.turn_seen = 0
-        self._timing = SimpleNamespace(
-            request_start=1.0, first_token_at=1.5, input_tokens=None, output_tokens=None
-        )
+        self._timing = SimpleNamespace(request_start=1.0, first_token_at=1.5, input_tokens=None, output_tokens=None)
 
     @property
     def name(self):

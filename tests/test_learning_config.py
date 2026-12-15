@@ -68,9 +68,7 @@ def test_explicit_config_can_set_them(tmp_path):
     cfg = load_config(
         _write(
             tmp_path / "explicit.toml",
-            f'data_dir = "{(tmp_path / "d").as_posix()}"\n'
-            "experience_enabled = true\n"
-            "experience_retention_days = 30\n",
+            f'data_dir = "{(tmp_path / "d").as_posix()}"\nexperience_enabled = true\nexperience_retention_days = 30\n',
         )
     )
     assert cfg.experience_enabled is True

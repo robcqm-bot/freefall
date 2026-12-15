@@ -60,10 +60,7 @@ def test_open_creates_schema_v1(tmp_path):
         assert (tmp_path / "experience.sqlite").is_file()
         version = store._db.execute("PRAGMA user_version").fetchone()[0]
         assert version == 1
-        names = {
-            r[1]
-            for r in store._db.execute("PRAGMA table_info(attempts)").fetchall()
-        }
+        names = {r[1] for r in store._db.execute("PRAGMA table_info(attempts)").fetchall()}
         assert "steps_json" not in names  # arrives with the v2 migration (SF4)
         assert "goal" in names and "verification_status" in names
     finally:
