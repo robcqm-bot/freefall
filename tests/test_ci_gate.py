@@ -1,8 +1,7 @@
-"""The CI gate's own checks (scripts/ci/gate.py) and the Windows skip list (tests/conftest.py)."""
+"""The CI gate's own checks (scripts/ci/gate.py) and the Windows skip policy (tests/conftest.py)."""
 
 from __future__ import annotations
 
-import ast
 import importlib.util
 import sys
 from pathlib import Path
@@ -132,18 +131,10 @@ def test_the_real_cask_can_be_filled():
     assert 'version "1.2.3"' in out and "0" * 64 not in out
 
 
-def test_windows_skip_list_names_only_tests_that_exist():
-    """A stale entry would silently skip nothing; a typo would never skip. Both fail here."""
-    conftest = ROOT / "tests" / "conftest.py"
-    spec = importlib.util.spec_from_file_location("tests_conftest", conftest)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    missing = []
-    for node_id, reason in mod.WINDOWS_KNOWN_FAILURES.items():
-        assert reason.strip(), node_id
-        rel, name = node_id.split("::")
-        tree = ast.parse((ROOT / rel).read_text())
-        names = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-        if name not in names:
-            missing.append(node_id)
-    assert missing == []
+def test_no_known_failure_skip_map_exists():
+    """The Windows known-failure map is gone: every skip lives in its own test
+    with a reason. A map entry silently skips nothing when stale, never skips
+    on a typo, and hides whole groups of regressions — it must not come back."""
+    conftest = (ROOT / "tests" / "conftest.py").read_text(encoding="utf-8")
+    assert "WINDOWS_KNOWN_FAILURES" not in conftest
+    assert "pytest_collection_modifyitems" not in conftest
