@@ -83,9 +83,7 @@ def test_round_trip_all_fields(tmp_path):
                 continue
             assert value == row[name], name
         # The FTS index carries the new attempt for lexical search.
-        hits = store._db.execute(
-            "SELECT attempt_id FROM attempts_fts WHERE attempts_fts MATCH 'downloads'"
-        ).fetchall()
+        hits = store._db.execute("SELECT attempt_id FROM attempts_fts WHERE attempts_fts MATCH 'downloads'").fetchall()
         assert [h[0] for h in hits] == [row["id"]]
     finally:
         store.close()

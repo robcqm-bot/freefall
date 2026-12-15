@@ -229,6 +229,7 @@ def steps_result(n=4):
 def test_steps_captured_in_order_with_verdicts(tmp_path):
     store = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
     try:
+
         async def run():
             async with record_attempt(store, CTX, "multi step task") as rec:
                 rec.finish(steps_result(n=4))
@@ -247,6 +248,7 @@ def test_steps_captured_in_order_with_verdicts(tmp_path):
 def test_say_and_done_appear_as_planned_steps(tmp_path):
     store = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
     try:
+
         async def run():
             async with record_attempt(store, CTX, "g") as rec:
                 rec.finish(
@@ -270,6 +272,7 @@ def test_steps_truncated_at_200_with_flag(tmp_path):
     timings = [timing("allow", turn=i) for i in range(1, 251)]  # 250 steps
     store = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
     try:
+
         async def run():
             async with record_attempt(store, CTX, "g") as rec:
                 rec.finish(result(timings=timings))
@@ -291,6 +294,7 @@ def test_step_line_with_secret_is_redacted(tmp_path, monkeypatch):
     store = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
     try:
         leaky = SimpleNamespace(turn=1, command=f'type "{REMEMBERED_KEY}"', extra={"verdict": "deny", "error": None})
+
         async def run():
             async with record_attempt(store, CTX, "g") as rec:
                 rec.finish(result(timings=[leaky]))
@@ -305,6 +309,7 @@ def test_step_line_with_secret_is_redacted(tmp_path, monkeypatch):
 def test_failed_attempt_has_no_steps_and_no_model_prose(tmp_path):
     store = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
     try:
+
         async def run():
             async with record_attempt(store, CTX, "g"):
                 raise ValueError(f"crashed with {REMEMBERED_KEY}")
@@ -323,6 +328,7 @@ def test_row_fields_never_include_model_output(tmp_path):
     field to land in, so they can never reach the store."""
     store = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
     try:
+
         async def run():
             async with record_attempt(store, CTX, "g") as rec:
                 rec.finish(result())
@@ -330,11 +336,36 @@ def test_row_fields_never_include_model_output(tmp_path):
         asyncio.run(run())
         row = last_row(store)
         assert set(row) == {
-            "id", "session_id", "task_id", "goal", "summary", "error", "platform", "mode", "provider", "decider",
-            "user_started", "target_app", "run_status", "verification_kind", "verification_status", "verified_p",
-            "turns", "commands", "commands_allowed", "commands_confirmed", "commands_denied", "command_errors",
-            "input_tokens", "output_tokens", "started_at", "ended_at", "duration_ms", "evidence_json",
-            "metadata_json", "steps_json",
+            "id",
+            "session_id",
+            "task_id",
+            "goal",
+            "summary",
+            "error",
+            "platform",
+            "mode",
+            "provider",
+            "decider",
+            "user_started",
+            "target_app",
+            "run_status",
+            "verification_kind",
+            "verification_status",
+            "verified_p",
+            "turns",
+            "commands",
+            "commands_allowed",
+            "commands_confirmed",
+            "commands_denied",
+            "command_errors",
+            "input_tokens",
+            "output_tokens",
+            "started_at",
+            "ended_at",
+            "duration_ms",
+            "evidence_json",
+            "metadata_json",
+            "steps_json",
         }
     finally:
         store.close()

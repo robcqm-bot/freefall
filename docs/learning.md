@@ -53,13 +53,39 @@ errors before it is written.
 ## Retention and deletion
 
 Attempts older than `experience_retention_days` are pruned when the store
-opens and before each insert (`0` disables pruning). There is no CLI for
-deletion yet; to forget everything now, quit Freefall and delete
-`~/.freefall/experience.sqlite`.
+opens and before each insert (`0` disables pruning). You can also delete
+explicitly:
+
+```text
+freefall experience status                          # enabled, path, version, rows, age span
+freefall experience list [--limit 20]               # newest first, goal preview
+freefall experience show a_0123abc...               # full JSON: steps and evidence
+freefall experience forget --id a_0123abc --yes     # delete one
+freefall experience forget --all --yes              # delete everything
+freefall experience forget --before 2027-03-01 --yes
+```
+
+`forget` takes exactly one target and always requires `--yes`. Management
+commands never create a store and work even while `experience_enabled` is
+off. After a deletion the search index is cleaned and the file is vacuumed.
+
+## Steps
+
+Each attempt stores its planned command steps in execution order: turn,
+command line, gate verdict (allow/confirm/deny) and any error. Lines are
+redacted and capped at 4000 characters; an attempt keeps at most 200 steps
+and flags the truncation. **Steps can contain text the agent typed** — the
+store is opt-in, local and private, and you can delete any attempt. The
+model's prose and replies are not stored.
+
+Search over those steps arrives in a later release: the store already
+maintains an FTS5 lexical index (with a plain `LIKE` fallback where FTS5 is
+unavailable), but nothing is recovered into the planner yet — attempts
+recorded today do not influence any future task.
 
 ## Limitations
 
-- No search, no memory hints, no reports yet: this release only records.
+- No memory hints, no reports yet: this release records and manages.
 - Local only: nothing is sent anywhere, and nothing is used for training.
 - A task started through Live delegation is recorded with
   `user_started = 0`.

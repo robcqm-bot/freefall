@@ -161,9 +161,9 @@ class ExperienceStore:
                 f"experience schema version {version} is newer than this build supports "
                 f"({SCHEMA_VERSION}); upgrade Freefall to open this store"
             )
-        has_attempts = db.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'attempts'"
-        ).fetchone() is not None
+        has_attempts = (
+            db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'attempts'").fetchone() is not None
+        )
         if not has_attempts:
             # Fresh store: straight to v2.
             db.execute(_ATTEMPTS_SCHEMA)
@@ -178,9 +178,10 @@ class ExperienceStore:
         # Every reopen (management CLI, a second process) must know the index
         # exists, or deletes and prunes would leave FTS rows behind.
         if not self.fts:
-            self.fts = db.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'attempts_fts'"
-            ).fetchone() is not None
+            self.fts = (
+                db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'attempts_fts'").fetchone()
+                is not None
+            )
 
     def _migrate_v1_to_v2(self, db: sqlite3.Connection) -> None:
         """v1 (no steps_json, no FTS) -> v2, keeping every row."""
@@ -194,10 +195,7 @@ class ExperienceStore:
         self.fts = self._try_create_fts()
         if self.fts:
             with db:
-                db.execute(
-                    "INSERT INTO attempts_fts(attempt_id, goal, summary) "
-                    "SELECT id, goal, summary FROM attempts"
-                )
+                db.execute("INSERT INTO attempts_fts(attempt_id, goal, summary) SELECT id, goal, summary FROM attempts")
         db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         db.commit()
 
@@ -250,9 +248,7 @@ class ExperienceStore:
         return int(self._require_open().execute("PRAGMA user_version").fetchone()[0])
 
     def count(self) -> int:
-        return int(
-            self._require_open().execute("SELECT COUNT(*) FROM attempts").fetchone()[0]
-        )
+        return int(self._require_open().execute("SELECT COUNT(*) FROM attempts").fetchone()[0])
 
     def oldest_newest(self) -> tuple[float, float] | None:
         row = self._require_open().execute("SELECT MIN(ended_at), MAX(ended_at) FROM attempts").fetchone()

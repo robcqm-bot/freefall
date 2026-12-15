@@ -9,10 +9,35 @@ import pytest
 from freefall.experience import ExperienceStore
 
 V1_COLUMNS = [
-    "id", "session_id", "task_id", "goal", "summary", "error", "platform", "mode", "provider", "decider",
-    "user_started", "target_app", "run_status", "verification_kind", "verification_status", "verified_p",
-    "turns", "commands", "commands_allowed", "commands_confirmed", "commands_denied", "command_errors",
-    "input_tokens", "output_tokens", "started_at", "ended_at", "duration_ms", "evidence_json", "metadata_json",
+    "id",
+    "session_id",
+    "task_id",
+    "goal",
+    "summary",
+    "error",
+    "platform",
+    "mode",
+    "provider",
+    "decider",
+    "user_started",
+    "target_app",
+    "run_status",
+    "verification_kind",
+    "verification_status",
+    "verified_p",
+    "turns",
+    "commands",
+    "commands_allowed",
+    "commands_confirmed",
+    "commands_denied",
+    "command_errors",
+    "input_tokens",
+    "output_tokens",
+    "started_at",
+    "ended_at",
+    "duration_ms",
+    "evidence_json",
+    "metadata_json",
 ]
 
 # The SF1 shape, built by hand so the migration has something real to walk.
@@ -111,9 +136,7 @@ def test_v1_migrates_to_v2_keeping_rows(tmp_path):
         assert store.count() == 2  # every v1 row preserved
         assert store.fts is True
         # The FTS index was backfilled: lexical search finds a v1 goal.
-        hits = store._db.execute(
-            "SELECT attempt_id FROM attempts_fts WHERE attempts_fts MATCH 'downloads'"
-        ).fetchall()
+        hits = store._db.execute("SELECT attempt_id FROM attempts_fts WHERE attempts_fts MATCH 'downloads'").fetchall()
         assert len(hits) == 2
     finally:
         store.close()

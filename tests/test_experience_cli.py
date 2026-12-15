@@ -42,7 +42,7 @@ def make_row(i=0, **overrides):
         "metadata_json": "{}",
         "steps_json": json.dumps(
             [
-                {"turn": 1, "line": f'click 10 {10 + i}', "verdict": "allow", "error": None},
+                {"turn": 1, "line": f"click 10 {10 + i}", "verdict": "allow", "error": None},
                 {"turn": 1, "line": 'done "did it"', "verdict": "allow", "error": None},
             ]
         ),
