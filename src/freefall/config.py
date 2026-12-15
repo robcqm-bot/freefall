@@ -88,6 +88,14 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         # another company than the one the user chose.
         "provider",
         "stt",
+        # Where local data lives and what gets logged or remembered: a cloned
+        # repo must not move the stores, turn on session logs or change the
+        # local experience/skills behavior (docs/learning.md).
+        "data_dir",
+        "runs_dir",
+        "log_sessions",
+        "experience_enabled",
+        "experience_retention_days",
     }
 )
 
@@ -204,6 +212,12 @@ class Config:
     runs_dir: str = "runs"
     log_sessions: bool = False  # serve: write one JSONL timing log per app session to runs_dir
     data_dir: str = str(Path.home() / ".freefall")
+
+    # local experience store (docs/learning.md): opt-in. When off, no database
+    # is opened and nothing is recorded. Retention prunes attempts by age;
+    # 0 keeps them until the user deletes them.
+    experience_enabled: bool = False
+    experience_retention_days: int = 90
 
     key_envs: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_KEY_ENVS.items()})
     base_urls: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BASE_URLS))
@@ -371,6 +385,9 @@ def load_config(path: str | Path | None = None, overrides: dict[str, Any] | None
             setattr(cfg, name, _coerce(getattr(cfg, name), os.environ[env]))
     if overrides:
         _apply(cfg, {k: v for k, v in overrides.items() if v is not None})
+    days = cfg.experience_retention_days
+    if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= 3650:
+        raise ValueError("config 'experience_retention_days' must be an integer in 0..3650 (0 = keep until deleted)")
     return cfg
 
 
