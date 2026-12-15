@@ -461,6 +461,21 @@ def test_spoken_click_lands_at_the_pointer_from_push_to_talk(monkeypatch):
     asyncio.run(run())
 
 
+def test_localized_instant_command_skips_the_model(monkeypatch):
+    NoNetwork(monkeypatch)
+
+    async def run():
+        async with client("dry-run", stt_language="es") as (ws, s):
+            await send(ws, "input.text.append", text="Desplázate hacia abajo")
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == "scroll 64 48 0 360" and c["mode"] == "dry-run"
+            await ack(ws, c)
+            await until(ws, "task.updated", title="Desplázate hacia abajo", state="done")
+            await asyncio.wait_for(s.job, 1)
+
+    asyncio.run(run())
+
+
 def test_unmatched_text_still_goes_to_the_model(monkeypatch):
     built = []
 

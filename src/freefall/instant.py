@@ -19,13 +19,22 @@ model wrote. Anything else, including a phrase that only looks like one of
 these ("open the settings and turn on dark mode", "type a reply to Anna"),
 returns None and goes to the model as before. No model, network or key is
 needed for a match.
+
+A small packaged phrasebook adds complete, exact phrases in other languages
+for a few already-supported, safe intents (scroll and, for Spanish, tabs and
+zoom). The English grammar always runs first; the phrasebook never uses fuzzy
+matching and never receives model-generated command lines.
 """
 
 from __future__ import annotations
 
+import json
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 
 from .act.keys import command_key, parse_combo
 from .platforms import resolve_platform
@@ -71,6 +80,12 @@ _REPEAT = re.compile(
 # named aliases so a planned press parses back to the same keys.
 _PRESS_NAMES = {",": "comma", "`": "backtick", "+": "plus"}
 
+_PHRASEBOOK_FILE = "instant_phrases.json"
+_PHRASEBOOK_SCHEMA = 1
+_PHRASE_INTENTS = frozenset({"scroll_up", "scroll_down", "next_tab", "previous_tab", "zoom_in", "zoom_out"})
+_PHRASE_TRAILING = re.compile(r"[.!?¿؟۔।።…]+$")
+_PHRASE_ARABIC = re.compile(r"[\u064B-\u0652\u0640]")
+
 
 class InstantError(ValueError):
     """A matched command that cannot run here; the message is for the user."""
@@ -89,6 +104,14 @@ class Intent:
     pages: float = 0.0  # scroll: signed pages (down > 0); plan() turns it into pixels of the frame
 
 
+@dataclass(frozen=True)
+class Phrasebook:
+    """Normalised phrases from the packaged local-command language pack."""
+
+    by_language: dict[str, dict[str, str]]  # language -> normalised phrase -> intent
+    every: dict[str, str]  # normalised phrase -> intent, for the automatic language
+
+
 def _clean(text: str) -> str:
     s = text.strip().replace("’", "'")
     s = _POLITE.sub("", s)
@@ -97,6 +120,97 @@ def _clean(text: str) -> str:
     if s.lower().startswith("press ") and re.search(r"[\s+]\.$", s):
         return s
     return s.rstrip(" .!").strip()
+
+
+def _normalize_phrase(text: str) -> str:
+    s = unicodedata.normalize("NFC", text).casefold().replace("’", "'")
+    s = _PHRASE_ARABIC.sub("", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return _PHRASE_TRAILING.sub("", s).strip()
+
+
+def load_phrasebook(path: str | Path | None = None) -> Phrasebook:
+    """Load and validate a local-command phrasebook.
+
+    The packaged file lives next to this module. Tests may pass another path.
+    Unknown intents, empty phrases, malformed JSON and two different intents
+    sharing a phrase with the same normalised spelling are errors: a silent
+    fallback could run the wrong command from an innocent utterance.
+    """
+    source = Path(path) if path is not None else Path(__file__).with_name(_PHRASEBOOK_FILE)
+    try:
+        data = json.loads(source.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"phrasebook {source.name}: {exc}") from exc
+    if not isinstance(data, dict) or data.get("schema") != _PHRASEBOOK_SCHEMA:
+        raise ValueError(f"phrasebook {source.name}: schema must be {_PHRASEBOOK_SCHEMA}")
+    languages = data.get("languages")
+    if not isinstance(languages, dict) or not languages:
+        raise ValueError(f"phrasebook {source.name}: languages must be a non-empty object")
+    by_language: dict[str, dict[str, str]] = {}
+    every: dict[str, str] = {}
+    for code, row in languages.items():
+        if not isinstance(code, str) or not re.fullmatch(r"[a-z]{2,3}", code):
+            raise ValueError(f"phrasebook {source.name}: invalid language {code!r}")
+        if not isinstance(row, dict) or not row:
+            raise ValueError(f"phrasebook {source.name}: language {code!r} has no intents")
+        language_map: dict[str, str] = {}
+        for intent, phrases in row.items():
+            if intent not in _PHRASE_INTENTS:
+                raise ValueError(f"phrasebook {source.name}: language {code!r} has unknown intent {intent!r}")
+            if not isinstance(phrases, list) or not phrases:
+                raise ValueError(f"phrasebook {source.name}: {code}/{intent} must be a non-empty list")
+            for phrase in phrases:
+                if not isinstance(phrase, str):
+                    raise ValueError(f"phrasebook {source.name}: {code}/{intent} has a non-string phrase")
+                key = _normalize_phrase(phrase)
+                if not key:
+                    raise ValueError(f"phrasebook {source.name}: {code}/{intent} has an empty phrase")
+                if key in language_map and language_map[key] != intent:
+                    raise ValueError(
+                        f"phrasebook {source.name}: {code} phrase {phrase!r} means {language_map[key]} and {intent}"
+                    )
+                if key in every and every[key] != intent:
+                    raise ValueError(
+                        f"phrasebook {source.name}: phrase {phrase!r} means {every[key]} and {intent} ({code})"
+                    )
+                language_map[key] = intent
+                every[key] = intent
+        by_language[code] = language_map
+    return Phrasebook(by_language=by_language, every=every)
+
+
+@lru_cache(maxsize=1)
+def _phrasebook() -> Phrasebook:
+    return load_phrasebook()
+
+
+def _phrase_language(language: str | None) -> str:
+    raw = (language or "").strip().lower().replace("_", "-")
+    if raw in {"", "auto", "detect"}:
+        return ""
+    return raw.split("-", 1)[0]
+
+
+def _match_phrasebook(text: str, language: str | None, platform: str | None) -> Intent | None:
+    key = _normalize_phrase(text)
+    if not key:
+        return None
+    book = _phrasebook()
+    code = _phrase_language(language)
+    intent = (book.every if not code else book.by_language.get(code, {})).get(key)
+    if intent is None:
+        return None
+    if intent == "scroll_up":
+        return Intent("scroll", dy=-DEFAULT_NOTCHES * NOTCH_PX)
+    if intent == "scroll_down":
+        return Intent("scroll", dy=DEFAULT_NOTCHES * NOTCH_PX)
+    if intent == "next_tab":
+        return Intent("press", keys=("control", "tab"))
+    if intent == "previous_tab":
+        return Intent("press", keys=("control", "shift", "tab"))
+    shortcut = "cmd" if resolve_platform(platform) == "macos" else "control"
+    return Intent("press", keys=(shortcut, "=" if intent == "zoom_in" else "-"))
 
 
 def _quoted(s: str) -> str | None:
@@ -108,14 +222,14 @@ def _quoted(s: str) -> str | None:
     return None
 
 
-def match(
+def _match_english(
     text: str,
     *,
     last_scroll: tuple[float, int, int] | None = None,
     now: float | None = None,
     platform: str | None = None,
 ) -> Intent | None:
-    """The instant command `text` asks for, or None (send it to the model).
+    """The English instant command `text` asks for, or None.
 
     `last_scroll` is (time, dx, dy) of the last scroll that ran in this
     session; "again" and "a little more" match only within 15 s of it.
@@ -233,6 +347,32 @@ def match(
         if 0 <= now - t <= REPEAT_WINDOW_S and (dx or dy):
             return Intent("repeat", dx=dx, dy=dy, scale=0.5 if m.group(2) else 1.0)
     return None
+
+
+def match(
+    text: str,
+    *,
+    last_scroll: tuple[float, int, int] | None = None,
+    now: float | None = None,
+    platform: str | None = None,
+    language: str | None = None,
+) -> Intent | None:
+    """The instant command `text` asks for, or None (send it to the model).
+
+    English is always tried first. Other languages match only complete,
+    normalised phrases from the packaged phrasebook. `language` is the
+    session's `stt_language` (empty/None/auto: every language; otherwise that
+    language's set plus the English grammar). `last_scroll` is (time, dx, dy)
+    of the last scroll that ran in this session; "again" and "a little more"
+    match only within 15 s of it. `platform` (session.create; None: the
+    brain's own OS): zoom uses ctrl off macOS.
+    """
+    if not isinstance(text, str) or "\n" in text.strip() or len(text) > MAX_TYPE_CHARS + 16:
+        return None
+    english = _match_english(text, last_scroll=last_scroll, now=now, platform=platform)
+    if english is not None:
+        return english
+    return _match_phrasebook(text, language, platform)
 
 
 def _scaled(v: int, k: float) -> int:

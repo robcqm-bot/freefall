@@ -1,0 +1,652 @@
+{
+  "schema": 1,
+  "source": {
+    "project": "opensky",
+    "url": "https://github.com/saadkamal/opensky",
+    "commit": "681c344058454774bbb8d00927e08e4a4d6b3d6c",
+    "license": "MIT",
+    "scope": "scroll phrases only",
+    "note": "Regional variants merged by base language; Spanish tab/zoom phrases added locally."
+  },
+  "languages": {
+    "af": {
+      "scroll_up": [
+        "Rollees op",
+        "Blaai op"
+      ],
+      "scroll_down": [
+        "Rollees af",
+        "Blaai af"
+      ]
+    },
+    "am": {
+      "scroll_up": [
+        "ወደ ላይ ሸብልል"
+      ],
+      "scroll_down": [
+        "ወደ ታች ሸብልል"
+      ]
+    },
+    "ar": {
+      "scroll_up": [
+        "مرر للأعلى",
+        "مرر لأعلى",
+        "مرر إلى الأعلى",
+        "اصعد للأعلى"
+      ],
+      "scroll_down": [
+        "مرر للأسفل",
+        "مرر لأسفل",
+        "مرر إلى الأسفل",
+        "انزل للأسفل"
+      ]
+    },
+    "az": {
+      "scroll_up": [
+        "Yuxarı sürüşdür"
+      ],
+      "scroll_down": [
+        "Aşağı sürüşdür"
+      ]
+    },
+    "bg": {
+      "scroll_up": [
+        "Превърти нагоре"
+      ],
+      "scroll_down": [
+        "Превърти надолу"
+      ]
+    },
+    "bn": {
+      "scroll_up": [
+        "উপরে স্ক্রল করো",
+        "উপরে স্ক্রল করুন"
+      ],
+      "scroll_down": [
+        "নিচে স্ক্রল করো",
+        "নিচে স্ক্রল করুন"
+      ]
+    },
+    "ca": {
+      "scroll_up": [
+        "Desplaça’t cap amunt"
+      ],
+      "scroll_down": [
+        "Desplaça’t cap avall"
+      ]
+    },
+    "cs": {
+      "scroll_up": [
+        "Přejdi nahoru",
+        "Posuň stránku nahoru"
+      ],
+      "scroll_down": [
+        "Přejdi dolů",
+        "Posuň stránku dolů"
+      ]
+    },
+    "da": {
+      "scroll_up": [
+        "Rul op"
+      ],
+      "scroll_down": [
+        "Rul ned"
+      ]
+    },
+    "de": {
+      "scroll_up": [
+        "Scrolle nach oben",
+        "Scroll nach oben",
+        "Nach oben scrollen"
+      ],
+      "scroll_down": [
+        "Scrolle nach unten",
+        "Scroll nach unten",
+        "Nach unten scrollen"
+      ]
+    },
+    "el": {
+      "scroll_up": [
+        "Κάνε κύλιση προς τα πάνω",
+        "Κύλιση προς τα πάνω"
+      ],
+      "scroll_down": [
+        "Κάνε κύλιση προς τα κάτω",
+        "Κύλιση προς τα κάτω"
+      ]
+    },
+    "en": {
+      "scroll_up": [
+        "Scroll up"
+      ],
+      "scroll_down": [
+        "Scroll down"
+      ]
+    },
+    "es": {
+      "scroll_up": [
+        "Desplázate hacia arriba",
+        "Desplázate arriba",
+        "Desplaza hacia arriba",
+        "Sube la página"
+      ],
+      "scroll_down": [
+        "Desplázate hacia abajo",
+        "Desplázate abajo",
+        "Desplaza hacia abajo",
+        "Baja la página"
+      ],
+      "next_tab": [
+        "siguiente pestaña",
+        "pestaña siguiente",
+        "cambia a la siguiente pestaña",
+        "ir a la siguiente pestaña"
+      ],
+      "previous_tab": [
+        "pestaña anterior",
+        "anterior pestaña",
+        "cambia a la pestaña anterior",
+        "ir a la pestaña anterior"
+      ],
+      "zoom_in": [
+        "amplía el zoom",
+        "acerca el zoom",
+        "aumenta el zoom",
+        "haz zoom in"
+      ],
+      "zoom_out": [
+        "reduce el zoom",
+        "aleja el zoom",
+        "disminuye el zoom",
+        "haz zoom out"
+      ]
+    },
+    "et": {
+      "scroll_up": [
+        "Keri üles"
+      ],
+      "scroll_down": [
+        "Keri alla"
+      ]
+    },
+    "fa": {
+      "scroll_up": [
+        "به بالا برو",
+        "به بالا پیمایش کن",
+        "به بالا اسکرول کن"
+      ],
+      "scroll_down": [
+        "به پایین برو",
+        "به پایین پیمایش کن",
+        "به پایین اسکرول کن"
+      ]
+    },
+    "fi": {
+      "scroll_up": [
+        "Vieritä ylös"
+      ],
+      "scroll_down": [
+        "Vieritä alas"
+      ]
+    },
+    "fil": {
+      "scroll_up": [
+        "Mag-scroll pataas"
+      ],
+      "scroll_down": [
+        "Mag-scroll pababa"
+      ]
+    },
+    "fr": {
+      "scroll_up": [
+        "Défile vers le haut",
+        "Fais défiler vers le haut",
+        "Faites défiler vers le haut"
+      ],
+      "scroll_down": [
+        "Défile vers le bas",
+        "Fais défiler vers le bas",
+        "Faites défiler vers le bas"
+      ]
+    },
+    "gu": {
+      "scroll_up": [
+        "ઉપર સ્ક્રોલ કરો"
+      ],
+      "scroll_down": [
+        "નીચે સ્ક્રોલ કરો"
+      ]
+    },
+    "ha": {
+      "scroll_up": [
+        "Gungura sama"
+      ],
+      "scroll_down": [
+        "Gungura ƙasa",
+        "Gungura kasa"
+      ]
+    },
+    "he": {
+      "scroll_up": [
+        "גלול למעלה"
+      ],
+      "scroll_down": [
+        "גלול למטה"
+      ]
+    },
+    "hi": {
+      "scroll_up": [
+        "ऊपर स्क्रॉल करो",
+        "ऊपर स्क्रॉल करें",
+        "ऊपर स्क्रोल करो"
+      ],
+      "scroll_down": [
+        "नीचे स्क्रॉल करो",
+        "नीचे स्क्रॉल करें",
+        "नीचे स्क्रोल करो"
+      ]
+    },
+    "hr": {
+      "scroll_up": [
+        "Pomakni se gore"
+      ],
+      "scroll_down": [
+        "Pomakni se dolje"
+      ]
+    },
+    "hu": {
+      "scroll_up": [
+        "Görgess felfelé",
+        "Görgess fel"
+      ],
+      "scroll_down": [
+        "Görgess lefelé",
+        "Görgess le"
+      ]
+    },
+    "id": {
+      "scroll_up": [
+        "Gulir ke atas",
+        "Gulir naik"
+      ],
+      "scroll_down": [
+        "Gulir ke bawah",
+        "Gulir turun"
+      ]
+    },
+    "ig": {
+      "scroll_up": [
+        "Pịgharịa gaa n’elu"
+      ],
+      "scroll_down": [
+        "Pịgharịa gaa na ala"
+      ]
+    },
+    "it": {
+      "scroll_up": [
+        "Scorri in alto",
+        "Scorri verso l’alto",
+        "Scorri su"
+      ],
+      "scroll_down": [
+        "Scorri in basso",
+        "Scorri verso il basso",
+        "Scorri giù"
+      ]
+    },
+    "ja": {
+      "scroll_up": [
+        "上にスクロール",
+        "上にスクロールして",
+        "上へスクロールして"
+      ],
+      "scroll_down": [
+        "下にスクロール",
+        "下にスクロールして",
+        "下へスクロールして"
+      ]
+    },
+    "kk": {
+      "scroll_up": [
+        "Жоғары айналдыр"
+      ],
+      "scroll_down": [
+        "Төмен айналдыр"
+      ]
+    },
+    "kn": {
+      "scroll_up": [
+        "ಮೇಲೆ ಸ್ಕ್ರಾಲ್ ಮಾಡಿ"
+      ],
+      "scroll_down": [
+        "ಕೆಳಗೆ ಸ್ಕ್ರಾಲ್ ಮಾಡಿ"
+      ]
+    },
+    "ko": {
+      "scroll_up": [
+        "위로 스크롤",
+        "위로 스크롤해 줘",
+        "위로 스크롤해줘"
+      ],
+      "scroll_down": [
+        "아래로 스크롤",
+        "아래로 스크롤해 줘",
+        "아래로 스크롤해줘"
+      ]
+    },
+    "lt": {
+      "scroll_up": [
+        "Slink aukštyn"
+      ],
+      "scroll_down": [
+        "Slink žemyn"
+      ]
+    },
+    "lv": {
+      "scroll_up": [
+        "Ritini uz augšu"
+      ],
+      "scroll_down": [
+        "Ritini uz leju"
+      ]
+    },
+    "mg": {
+      "scroll_up": [
+        "Ahodino miakatra"
+      ],
+      "scroll_down": [
+        "Ahodino midina"
+      ]
+    },
+    "ml": {
+      "scroll_up": [
+        "മുകളിലേക്ക് സ്ക്രോൾ ചെയ്യൂ"
+      ],
+      "scroll_down": [
+        "താഴേക്ക് സ്ക്രോൾ ചെയ്യൂ"
+      ]
+    },
+    "mr": {
+      "scroll_up": [
+        "वर स्क्रोल करा"
+      ],
+      "scroll_down": [
+        "खाली स्क्रोल करा"
+      ]
+    },
+    "ms": {
+      "scroll_up": [
+        "Tatal ke atas"
+      ],
+      "scroll_down": [
+        "Tatal ke bawah"
+      ]
+    },
+    "nb": {
+      "scroll_up": [
+        "Rull opp",
+        "Bla opp"
+      ],
+      "scroll_down": [
+        "Rull ned",
+        "Bla ned"
+      ]
+    },
+    "ne": {
+      "scroll_up": [
+        "माथि स्क्रोल गर्नुहोस्"
+      ],
+      "scroll_down": [
+        "तल स्क्रोल गर्नुहोस्"
+      ]
+    },
+    "nl": {
+      "scroll_up": [
+        "Scroll omhoog",
+        "Scroll naar boven"
+      ],
+      "scroll_down": [
+        "Scroll omlaag",
+        "Scroll naar beneden"
+      ]
+    },
+    "pa": {
+      "scroll_up": [
+        "ਉੱਪਰ ਸਕ੍ਰੋਲ ਕਰੋ"
+      ],
+      "scroll_down": [
+        "ਹੇਠਾਂ ਸਕ੍ਰੋਲ ਕਰੋ"
+      ]
+    },
+    "pl": {
+      "scroll_up": [
+        "Przewiń w górę",
+        "Przewiń stronę w górę"
+      ],
+      "scroll_down": [
+        "Przewiń w dół",
+        "Przewiń stronę w dół"
+      ]
+    },
+    "pt": {
+      "scroll_up": [
+        "Role para cima",
+        "Rola para cima",
+        "Desloca para cima"
+      ],
+      "scroll_down": [
+        "Role para baixo",
+        "Rola para baixo",
+        "Desloca para baixo"
+      ]
+    },
+    "ro": {
+      "scroll_up": [
+        "Derulează în sus"
+      ],
+      "scroll_down": [
+        "Derulează în jos"
+      ]
+    },
+    "ru": {
+      "scroll_up": [
+        "Прокрути вверх",
+        "Прокрути страницу вверх",
+        "Листай вверх"
+      ],
+      "scroll_down": [
+        "Прокрути вниз",
+        "Прокрути страницу вниз",
+        "Листай вниз"
+      ]
+    },
+    "sk": {
+      "scroll_up": [
+        "Posuň stránku nahor"
+      ],
+      "scroll_down": [
+        "Posuň stránku nadol"
+      ]
+    },
+    "sl": {
+      "scroll_up": [
+        "Pomakni se navzgor"
+      ],
+      "scroll_down": [
+        "Pomakni se navzdol"
+      ]
+    },
+    "so": {
+      "scroll_up": [
+        "Kor u rog"
+      ],
+      "scroll_down": [
+        "Hoos u rog"
+      ]
+    },
+    "sr": {
+      "scroll_up": [
+        "Помери се нагоре",
+        "Pomeri se nagore"
+      ],
+      "scroll_down": [
+        "Помери се надоле",
+        "Pomeri se nadole"
+      ]
+    },
+    "sv": {
+      "scroll_up": [
+        "Rulla uppåt",
+        "Skrolla upp"
+      ],
+      "scroll_down": [
+        "Rulla nedåt",
+        "Skrolla ner"
+      ]
+    },
+    "sw": {
+      "scroll_up": [
+        "Sogeza juu",
+        "Sogeza ukurasa juu"
+      ],
+      "scroll_down": [
+        "Sogeza chini",
+        "Sogeza ukurasa chini"
+      ]
+    },
+    "ta": {
+      "scroll_up": [
+        "மேலே உருட்டு",
+        "மேலே ஸ்க்ரோல் செய்"
+      ],
+      "scroll_down": [
+        "கீழே உருட்டு",
+        "கீழே ஸ்க்ரோல் செய்"
+      ]
+    },
+    "te": {
+      "scroll_up": [
+        "పైకి స్క్రోల్ చేయి"
+      ],
+      "scroll_down": [
+        "కిందికి స్క్రోల్ చేయి"
+      ]
+    },
+    "th": {
+      "scroll_up": [
+        "เลื่อนขึ้น",
+        "เลื่อนหน้าขึ้น"
+      ],
+      "scroll_down": [
+        "เลื่อนลง",
+        "เลื่อนหน้าลง"
+      ]
+    },
+    "tr": {
+      "scroll_up": [
+        "Yukarı kaydır",
+        "Yukarıya kaydır"
+      ],
+      "scroll_down": [
+        "Aşağı kaydır",
+        "Aşağıya kaydır"
+      ]
+    },
+    "uk": {
+      "scroll_up": [
+        "Прокрути вгору",
+        "Прокрути сторінку вгору"
+      ],
+      "scroll_down": [
+        "Прокрути вниз",
+        "Прокрути сторінку вниз"
+      ]
+    },
+    "ur": {
+      "scroll_up": [
+        "اوپر اسکرول کرو",
+        "اوپر سکرول کریں"
+      ],
+      "scroll_down": [
+        "نیچے اسکرول کرو",
+        "نیچے سکرول کریں"
+      ]
+    },
+    "uz": {
+      "scroll_up": [
+        "Yuqoriga aylantir"
+      ],
+      "scroll_down": [
+        "Pastga aylantir"
+      ]
+    },
+    "vi": {
+      "scroll_up": [
+        "Cuộn lên",
+        "Cuộn trang lên"
+      ],
+      "scroll_down": [
+        "Cuộn xuống",
+        "Cuộn trang xuống"
+      ]
+    },
+    "xh": {
+      "scroll_up": [
+        "Skrolela phezulu"
+      ],
+      "scroll_down": [
+        "Skrolela ezantsi"
+      ]
+    },
+    "yo": {
+      "scroll_up": [
+        "Yi lọ sí òkè",
+        "Yi lọ si oke"
+      ],
+      "scroll_down": [
+        "Yi lọ sí ìsàlẹ̀",
+        "Yi lọ si isalẹ"
+      ]
+    },
+    "yue": {
+      "scroll_up": [
+        "向上碌",
+        "碌上去"
+      ],
+      "scroll_down": [
+        "向下碌",
+        "碌落去"
+      ]
+    },
+    "zh": {
+      "scroll_up": [
+        "向上滚动",
+        "往上滚动",
+        "往上滚",
+        "上滑",
+        "向上滾動",
+        "往上滾動",
+        "向上捲動",
+        "往上捲動"
+      ],
+      "scroll_down": [
+        "向下滚动",
+        "往下滚动",
+        "往下滚",
+        "下滑",
+        "向下滾動",
+        "往下滾動",
+        "向下捲動",
+        "往下捲動"
+      ]
+    },
+    "zu": {
+      "scroll_up": [
+        "Skrolela phezulu"
+      ],
+      "scroll_down": [
+        "Skrolela phansi"
+      ]
+    }
+  }
+}
