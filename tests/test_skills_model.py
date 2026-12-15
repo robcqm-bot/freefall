@@ -102,7 +102,9 @@ def test_steps_reject_verbs_outside_allowed_or_global():
     with pytest.raises(ValueError, match="must be a non-empty subset"):
         validate_skill(manifest(allowed_verbs=["done", "say", "skill"], steps=[{"verb": "done", "args": {}}]))
     with pytest.raises(ValueError, match="must be a non-empty subset"):
-        validate_skill(manifest(allowed_verbs=["inspect"], steps=[{"verb": "inspect", "args": {"x": 1, "y": 2, "w": 3, "h": 4}}]))
+        validate_skill(
+            manifest(allowed_verbs=["inspect"], steps=[{"verb": "inspect", "args": {"x": 1, "y": 2, "w": 3, "h": 4}}])
+        )
 
 
 @pytest.mark.parametrize(
@@ -131,7 +133,19 @@ def test_steps_reject_verbs_outside_allowed_or_global():
     ],
 )
 def test_invalid_step_args(args, match):
-    verb = "press" if "keys" in args else ("wait" if "ms" in args else ("click" if ("button" in args or "count" in args or "wrong" in args) else ("open" if "text" in args else "move")))
+    verb = (
+        "press"
+        if "keys" in args
+        else (
+            "wait"
+            if "ms" in args
+            else (
+                "click"
+                if ("button" in args or "count" in args or "wrong" in args)
+                else ("open" if "text" in args else "move")
+            )
+        )
+    )
     data = manifest(name=f"arg_{verb}", allowed_verbs=[verb], steps=[{"verb": verb, "args": args}])
     with pytest.raises(ValueError, match=match):
         validate_skill(data)
@@ -149,7 +163,9 @@ def test_string_parameter_with_default_and_max_chars():
 
 def test_choice_parameter_values():
     data = manifest(
-        parameters=[{"name": "browser", "type": "choice", "required": False, "values": ["chrome", "edge"], "default": "edge"}],
+        parameters=[
+            {"name": "browser", "type": "choice", "required": False, "values": ["chrome", "edge"], "default": "edge"}
+        ],
         steps=[{"verb": "wait", "args": {"ms": 100}}],
     )
     assert skill_from(data).parameters[0]["values"] == ["chrome", "edge"]
@@ -158,14 +174,31 @@ def test_choice_parameter_values():
 @pytest.mark.parametrize(
     "parameters, match",
     [
-        ([{"name": "folder", "type": "string", "required": True, "default": "x"}], "required parameter cannot have a default"),
+        (
+            [{"name": "folder", "type": "string", "required": True, "default": "x"}],
+            "required parameter cannot have a default",
+        ),
         ([{"name": "folder", "type": "string", "default": "x" * 201}], "must be a string of at most"),
         ([{"name": "browser", "type": "choice", "values": [], "default": "x"}], "1..32 non-empty"),
         ([{"name": "browser", "type": "choice", "values": ["ok"], "default": "nope"}], "must be one of"),
-        ([{"name": "browser", "type": "choice", "values": ["ok"], "max_chars": 5}], "only 'string' parameters take max_chars"),
-        ([{"name": "b1", "type": "string"}, {"name": "b2", "type": "string"}, {"name": "b3", "type": "string"},
-          {"name": "b4", "type": "string"}, {"name": "b5", "type": "string"}, {"name": "b6", "type": "string"},
-          {"name": "b7", "type": "string"}, {"name": "b8", "type": "string"}, {"name": "b9", "type": "string"}], "at most 8"),
+        (
+            [{"name": "browser", "type": "choice", "values": ["ok"], "max_chars": 5}],
+            "only 'string' parameters take max_chars",
+        ),
+        (
+            [
+                {"name": "b1", "type": "string"},
+                {"name": "b2", "type": "string"},
+                {"name": "b3", "type": "string"},
+                {"name": "b4", "type": "string"},
+                {"name": "b5", "type": "string"},
+                {"name": "b6", "type": "string"},
+                {"name": "b7", "type": "string"},
+                {"name": "b8", "type": "string"},
+                {"name": "b9", "type": "string"},
+            ],
+            "at most 8",
+        ),
     ],
 )
 def test_invalid_parameters(parameters, match):

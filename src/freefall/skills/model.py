@@ -51,7 +51,9 @@ VERB_ARGS: dict[str, dict[str, str]] = {
 OPTIONAL_ARGS = {"button", "count"}
 ALL_VERBS = frozenset(VERB_ARGS)
 
-MANIFEST_KEYS = frozenset({"schema", "name", "version", "description", "platforms", "parameters", "allowed_verbs", "steps"})
+MANIFEST_KEYS = frozenset(
+    {"schema", "name", "version", "description", "platforms", "parameters", "allowed_verbs", "steps"}
+)
 PARAMETER_KEYS = frozenset({"name", "type", "required", "default", "max_chars", "values"})
 
 
@@ -123,7 +125,11 @@ def _validate_parameter(data: Any, name: str, index: int, known_params: list[str
             raise _bad(name, f"parameters[{index}]", "a required parameter cannot have a default")
         if ptype == "string":
             if not isinstance(default, str) or len(default) > normalized.get("max_chars", 200):
-                raise _bad(name, f"parameters[{index}].default", f"must be a string of at most {normalized.get('max_chars', 200)} chars")
+                raise _bad(
+                    name,
+                    f"parameters[{index}].default",
+                    f"must be a string of at most {normalized.get('max_chars', 200)} chars",
+                )
         else:
             if default not in normalized["values"]:
                 raise _bad(name, f"parameters[{index}].default", f"must be one of {normalized['values']}")
@@ -131,7 +137,9 @@ def _validate_parameter(data: Any, name: str, index: int, known_params: list[str
     return normalized
 
 
-def _validate_text_arg(value: Any, name: str, field_name: str, known_params: list[str], *, limit: int, allow_empty: bool) -> None:
+def _validate_text_arg(
+    value: Any, name: str, field_name: str, known_params: list[str], *, limit: int, allow_empty: bool
+) -> None:
     if not isinstance(value, str):
         raise _bad(name, field_name, "must be a string")
     if not allow_empty and not value:
@@ -144,7 +152,7 @@ def _validate_text_arg(value: Any, name: str, field_name: str, known_params: lis
             raise _bad(name, field_name, f"placeholder {value!r} names an unknown parameter")
         return
     if "{" in value or "}" in value:
-        raise _bad(name, field_name, "literal text must not contain braces; use exactly \"{param}\" for a parameter")
+        raise _bad(name, field_name, 'literal text must not contain braces; use exactly "{param}" for a parameter')
 
 
 def _validate_args(verb: str, args: Any, name: str, known_params: list[str]) -> dict:

@@ -112,3 +112,17 @@ def test_field_defaults_direct():
     cfg = Config()
     assert cfg.experience_enabled is False
     assert cfg.experience_retention_days == 90
+
+
+def test_skills_enabled_defaults_true_and_is_protected(tmp_path, monkeypatch, capsys):
+    cfg = load_config(_write(tmp_path / "d.toml", ""))
+    assert cfg.skills_enabled is True
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys.modules["freefall.config"], "CONFIG_PATHS", [tmp_path / "absent.toml", CWD_CONFIG])
+    (tmp_path / "freefall.toml").write_text("skills_enabled = false\n", encoding="utf-8")
+    cfg = load_config()
+    assert cfg.skills_enabled is True  # the CWD cannot turn skills off
+    assert "skills_enabled" in capsys.readouterr().err
+    monkeypatch.setenv("FREEFALL_SKILLS_ENABLED", "0")
+    cfg = load_config()
+    assert cfg.skills_enabled is False

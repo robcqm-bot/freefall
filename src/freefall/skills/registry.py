@@ -11,7 +11,6 @@ on POSIX, the user profile on Windows. No network, no execution.
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import sys
@@ -139,14 +138,10 @@ class SkillRegistry:
                 if canonical_json(existing) == canonical:
                     already = True
                 else:
-                    raise RegistryError(
-                        f"{skill.name} {skill.version} is already installed with different content"
-                    )
+                    raise RegistryError(f"{skill.name} {skill.version} is already installed with different content")
             except ValueError as exc:
                 # An invalid existing file is not silently replaced.
-                raise RegistryError(
-                    f"{skill.name} {skill.version} exists on disk but is invalid: {exc}"
-                ) from exc
+                raise RegistryError(f"{skill.name} {skill.version} exists on disk but is invalid: {exc}") from exc
         if not already:
             self._write_skill(skill.name, skill.version, canonical)
         active = self._read_active(skill.name)

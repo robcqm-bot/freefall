@@ -173,3 +173,47 @@ freefall experience search "open the downloads folder" --limit 5
 
 `search` looks across all platforms, shows id/date/platform/status/goal
 (never steps), works while the store is disabled, and creates nothing.
+
+## Declarative skills
+
+Skills are small JSON manifests that chain existing planner commands
+(`open`, `type`, `press`, `wait`, `scroll`, `click`, `double`, `drag`,
+`move`) into a named, versioned procedure. They are data — never code —
+and they change nothing about the safety gate: every step a skill expands
+passes the same checks as a model-written command.
+
+Example (`open_downloads.json`):
+
+```json
+{
+  "schema": 1,
+  "name": "open_downloads",
+  "version": "1.0.0",
+  "description": "Open the Downloads folder and wait for it to load.",
+  "platforms": ["macos", "windows", "linux"],
+  "parameters": [],
+  "allowed_verbs": ["open", "wait"],
+  "steps": [
+    {"verb": "open", "args": {"text": "Downloads"}},
+    {"verb": "wait", "args": {"ms": 1000}}
+  ]
+}
+```
+
+Management (validation is strict and local; no network, no execution):
+
+```text
+freefall skill validate open_downloads.json
+freefall skill install open_downloads.json   # highest version auto-activates
+freefall skill list
+freefall skill show open_downloads
+freefall skill use open_downloads 1.0.0
+freefall skill remove open_downloads --yes
+freefall skill export open_downloads --out copy.json
+```
+
+Limitations in v0: coordinates are fixed pixels from the manifest's author
+(no grounding), no accessibility elements, no conditionals, no code, no
+signing, and skills are not executed yet — the runtime arrives in a later
+release, at which point `skills_enabled` gates whether the planner may see
+them (it can no longer be switched off by a working-directory config).

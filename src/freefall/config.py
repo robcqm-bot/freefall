@@ -98,6 +98,7 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         "experience_retention_days",
         "experience_top_k",
         "experience_max_chars",
+        "skills_enabled",
     }
 )
 
@@ -224,6 +225,9 @@ class Config:
     # how large the untrusted memory block may be.
     experience_top_k: int = 3
     experience_max_chars: int = 1200
+    # Declarative skills (docs/learning.md): management is always available;
+    # this flag gates whether the planner may see and expand them (SF7).
+    skills_enabled: bool = True
 
     key_envs: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_KEY_ENVS.items()})
     base_urls: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BASE_URLS))

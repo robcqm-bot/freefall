@@ -1258,6 +1258,39 @@ def build_parser() -> argparse.ArgumentParser:
     ex_search.add_argument("query", help="natural-language query (>=3-char words are matched)")
     ex_search.add_argument("--limit", type=int, default=5, help="1..50 matches (default 5)")
     ex_search.set_defaults(func=experience_entry)
+
+    def skill_entry(args):
+        from .skills.cli import run as skill_run
+
+        return skill_run(args)
+
+    sk = sub.add_parser("skill", help="install and manage local declarative skills (docs/learning.md)")
+    sk_sub = sk.add_subparsers(dest="skill_cmd", required=True)
+    sk_sub.add_parser("list", help="installed skills, their versions and validity").set_defaults(func=skill_entry)
+    sk_show = sk_sub.add_parser("show", help="print a skill manifest as JSON")
+    sk_show.add_argument("name")
+    sk_show.add_argument("--version", help="a specific installed version (default: the active one)")
+    sk_show.set_defaults(func=skill_entry)
+    sk_validate = sk_sub.add_parser("validate", help="validate a skill manifest file; changes nothing")
+    sk_validate.add_argument("path")
+    sk_validate.set_defaults(func=skill_entry)
+    sk_install = sk_sub.add_parser("install", help="validate and install a skill manifest file")
+    sk_install.add_argument("path")
+    sk_install.set_defaults(func=skill_entry)
+    sk_use = sk_sub.add_parser("use", help="activate an installed version")
+    sk_use.add_argument("name")
+    sk_use.add_argument("version")
+    sk_use.set_defaults(func=skill_entry)
+    sk_remove = sk_sub.add_parser("remove", help="remove a version or the whole skill")
+    sk_remove.add_argument("name")
+    sk_remove.add_argument("--version", help="remove this version only (default: the whole skill)")
+    sk_remove.add_argument("--yes", action="store_true", help="confirm the removal")
+    sk_remove.set_defaults(func=skill_entry)
+    sk_export = sk_sub.add_parser("export", help="print or write the canonical JSON of a skill")
+    sk_export.add_argument("name")
+    sk_export.add_argument("--version", help="a specific installed version (default: the active one)")
+    sk_export.add_argument("--out", help="write to this file instead of stdout")
+    sk_export.set_defaults(func=skill_entry)
     return p
 
 
