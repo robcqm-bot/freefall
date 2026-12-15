@@ -72,10 +72,13 @@ def test_windows_serve_and_bridge_end_to_end(monkeypatch, tmp_path):
 
     async def run():
         ready = asyncio.get_running_loop().create_future()
+        # Capture the real listen before monkeypatching it, or capture_port
+        # would call the patched name and recurse into itself.
+        real_listen = server.listen
 
         @asynccontextmanager
         async def capture_port(*args, **kwargs):
-            async with server.listen(*args, **kwargs) as listener:
+            async with real_listen(*args, **kwargs) as listener:
                 ready.set_result(listener.sockets[0].getsockname()[1])
                 yield listener
 
@@ -97,7 +100,12 @@ def test_windows_serve_and_bridge_end_to_end(monkeypatch, tmp_path):
             await bridge.close()
         finally:
             task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            # Surface the serve task's own failure instead of swallowing it:
+            # cancellation is expected here, any other exception is real.
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
         assert not control.exists()
 
     asyncio.run(run())
