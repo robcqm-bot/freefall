@@ -83,3 +83,41 @@ deletion yet; to forget everything now, quit Freefall and delete
   scenario fails and 2 for usage errors.
 - CI and pytest only use these offline suites. Runs with a real model are
   manual (added in a later release: real desktop-fixture suites).
+
+## Real desktop fixtures (Windows)
+
+`freefall eval run --suite windows-fixtures` runs real tasks against
+`freefall-fixture.exe` (a small Win32 window: a Name field, a Password field
+and a button) through the Rust Windows client, in background mode with
+private capture of the fixture only.
+
+Build the client and fixture first (needs Rust 1.98.1 + MSVC):
+
+```powershell
+cargo build --locked --manifest-path clients\Cargo.toml -p freefall-windows --bins
+$env:FREEFALL_WINDOWS_CLIENT = (Resolve-Path "clients\target\debug\freefall-windows.exe").Path
+$env:FREEFALL_WINDOWS_FIXTURE = (Resolve-Path "clients\target\debug\freefall-fixture.exe").Path
+```
+
+Then run it with a real configured model:
+
+```powershell
+freefall eval run --suite windows-fixtures --allow-desktop --repeats 1
+```
+
+- `--allow-desktop` is mandatory: these tasks touch the real desktop. There
+  is no Drive mode and no full-screen capture here.
+- Privacy: the Rust client's private mode plans capture over the fixture's
+  process and fails closed on any foreign frame; the harness verifies the
+  session opened as private (`capture_mode == "app"` targeting the fixture)
+  and records `privacy_verified`. A non-private session aborts as an
+  infrastructure error. There is no frame guard on Windows in v0.
+- Truth: every scenario checks the fixture's own `--status` JSON (written
+  atomically; the Password value never enters it). The model is never asked
+  whether the task succeeded.
+- Exit codes: 0 all passed; 1 scenario failures (a valid report still lands);
+  2 usage/platform/binary/privacy/infra errors. `fake:` providers are
+  refused: fixture tasks need a real configured model; fakes belong to unit
+  tests and the `contract` suite.
+- Real models are not run in CI or pytest: they are manual, on your config,
+  and cost real tokens (expect seconds and fractions of a cent per task).

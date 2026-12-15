@@ -286,7 +286,9 @@ class WindowsFixtureSurface:
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
             if client_proc is not None and client_proc.returncode not in (None, 0):
-                raise SurfaceInfra(f"client exited with code {client_proc.returncode}; {self._stderr_tail(work / 'client-stderr.txt')}")
+                raise SurfaceInfra(
+                    f"client exited with code {client_proc.returncode}; {self._stderr_tail(work / 'client-stderr.txt')}"
+                )
             if fixture_proc is not None and fixture_proc.returncode is not None:
                 raise SurfaceInfra("fixture exited before the task finished")
             if db_path.is_file():

@@ -137,7 +137,11 @@ def test_runner_gates_for_fixture_suite(tmp_path, monkeypatch):
     monkeypatch.setattr(runner_mod.sys, "platform", "darwin")
     with pytest.raises(runner_mod.UsageError, match="requires Windows"):
         runner_mod.run_suite(
-            "windows-fixtures", repeats=1, out_dir=tmp_path / "a", surface=RecordingSurface(tmp_path), cfg=cfg,
+            "windows-fixtures",
+            repeats=1,
+            out_dir=tmp_path / "a",
+            surface=RecordingSurface(tmp_path),
+            cfg=cfg,
             allow_desktop=True,
         )
 
@@ -145,6 +149,10 @@ def test_runner_gates_for_fixture_suite(tmp_path, monkeypatch):
     monkeypatch.setattr(runner_mod.sys, "platform", "win32")
     with pytest.raises(runner_mod.UsageError, match="allow-desktop"):
         runner_mod.run_suite(
-            "windows-fixtures", repeats=1, out_dir=tmp_path / "b", surface=RecordingSurface(tmp_path), cfg=cfg,
+            "windows-fixtures",
+            repeats=1,
+            out_dir=tmp_path / "b",
+            surface=RecordingSurface(tmp_path),
+            cfg=cfg,
             allow_desktop=False,
         )

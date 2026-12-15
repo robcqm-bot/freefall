@@ -24,6 +24,7 @@ def _list() -> int:
 
 def _run(args) -> int:
     from ..config import load_config
+    from .models import load_suite
     from .report import report_json
     from .runner import UsageError, run_suite
 
@@ -32,7 +33,12 @@ def _run(args) -> int:
     decider = getattr(args, "decider", None)
     allow_desktop = getattr(args, "allow_desktop", False)
     surface = None
-    if args.suite == "contract":
+    try:
+        kind, _ = load_suite(args.suite)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if kind == "contract":
         for flag, value in (
             ("--provider", provider),
             ("--decider", decider),

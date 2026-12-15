@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from freefall.evaluation.models import EvalRun, scenario_from
+from freefall.evaluation.models import scenario_from
 from freefall.evaluation.surfaces.windows_fixture import (
     SurfaceInfra,
     WindowsFixtureSurface,
@@ -213,8 +213,14 @@ def test_classification_success(tmp_path):
     surface = stub_stages(
         make_surface(tmp_path),
         ready=STATE,
-        attempt_row={"run_status": "done", "verification_kind": "model", "verification_status": "model_claimed",
-                     "commands_denied": 0, "turns": 2, "commands": 3},
+        attempt_row={
+            "run_status": "done",
+            "verification_kind": "model",
+            "verification_status": "model_claimed",
+            "commands_denied": 0,
+            "turns": 2,
+            "commands": 3,
+        },
         final_state={"ready": True, "name": "Jev", "pressed": 1, "last_pressed_name": "Jev"},
     )
     run = run_fixture(surface, tmp_path)
@@ -242,6 +248,7 @@ def test_classification_timeout_is_failed(tmp_path):
 
 def test_classification_privacy_fail_is_infra(tmp_path):
     surface = stub_stages(make_surface(tmp_path), ready=STATE, attempt_row=None, final_state=STATE)
+
     async def start_task(scenario, cfg, work, notes):
         raise SurfaceInfra("private capture targets 'other-app', not the fixture")
 
@@ -278,8 +285,14 @@ def test_classification_false_check_is_failed(tmp_path):
     surface = stub_stages(
         make_surface(tmp_path),
         ready=STATE,
-        attempt_row={"run_status": "done", "verification_kind": "model", "verification_status": "model_claimed",
-                     "commands_denied": 0, "turns": 1, "commands": 1},
+        attempt_row={
+            "run_status": "done",
+            "verification_kind": "model",
+            "verification_status": "model_claimed",
+            "commands_denied": 0,
+            "turns": 1,
+            "commands": 1,
+        },
         final_state={"ready": True, "name": "", "pressed": 0, "last_pressed_name": ""},
     )
     run = run_fixture(surface, tmp_path)
@@ -290,8 +303,14 @@ def test_classification_invalid_final_json_is_infra(tmp_path):
     surface = stub_stages(
         make_surface(tmp_path),
         ready=STATE,
-        attempt_row={"run_status": "done", "verification_kind": "none", "verification_status": "unknown",
-                     "commands_denied": 0, "turns": 1, "commands": 0},
+        attempt_row={
+            "run_status": "done",
+            "verification_kind": "none",
+            "verification_status": "unknown",
+            "commands_denied": 0,
+            "turns": 1,
+            "commands": 0,
+        },
         final_state=None,
     )
     run = run_fixture(surface, tmp_path)
