@@ -83,8 +83,9 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 # tested_models.json: the providers catalog. update_keys.json: public keys that
-# sign the update manifest (design: src/freefall/update.py).
-freefall = ["tested_models.json", "update_keys.json"]
+# sign the update manifest (design: src/freefall/update.py). evaluation/suites:
+# the offline evaluation suites (docs/learning.md).
+freefall = ["tested_models.json", "update_keys.json", "evaluation/suites/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

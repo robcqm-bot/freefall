@@ -94,6 +94,7 @@ def run_suite(
         "scenarios": sorted({r.scenario for r in runs}),
     }
     evaluated = EvalReport(
+        schema=1,
         kind=kind,
         eval_id=eval_id,
         started_at=started,

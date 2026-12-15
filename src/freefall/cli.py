@@ -1200,6 +1200,22 @@ def build_parser() -> argparse.ArgumentParser:
     from .update import add_parser as add_update_parser
 
     add_update_parser(sub)  # freefall update check|download (design: src/freefall/update.py)
+
+    def eval_entry(args):
+        from .evaluation.cli import run as eval_run
+
+        return eval_run(args)
+
+    ev = sub.add_parser("eval", help="run the offline evaluation suites (docs/learning.md)")
+    ev_sub = ev.add_subparsers(dest="eval_cmd", required=True)
+    ev_list = ev_sub.add_parser("list", help="list the packaged scenarios; runs nothing")
+    ev_list.set_defaults(func=eval_entry)
+    ev_run = ev_sub.add_parser("run", help="run one suite and write its report")
+    ev_run.add_argument("--suite", required=True, help="packaged suite name, e.g. contract")
+    ev_run.add_argument("--repeats", type=int, default=1, help="1..10 runs of every scenario")
+    ev_run.add_argument("--out", help="output directory (default: runs/evals/<eval id>)")
+    ev_run.add_argument("--json", action="store_true", help="also print the report JSON to stdout")
+    ev_run.set_defaults(func=eval_entry)
     return p
 
 

@@ -160,18 +160,19 @@ class EvalRun:
 class EvalReport:
     """A full evaluation run: metadata, runs and summary (§5.5)."""
 
-    kind: str
-    eval_id: str
-    started_at: float
-    finished_at: float
-    suite: str
-    provider: str | None
-    decider: str | None
-    repeats: int
-    git_commit: str | None
-    host: dict[str, str]
-    runs: tuple[EvalRun, ...]
-    summary: dict[str, Any]
+    schema: int = SCHEMA_VERSION
+    kind: str = "contract"
+    eval_id: str = ""
+    started_at: float = 0.0
+    finished_at: float = 0.0
+    suite: str = ""
+    provider: str | None = None
+    decider: str | None = None
+    repeats: int = 1
+    git_commit: str | None = None
+    host: dict[str, str] = field(default_factory=dict)
+    runs: tuple[EvalRun, ...] = ()
+    summary: dict[str, Any] = field(default_factory=dict)
 
 
 def load_suite(name: str) -> tuple[str, tuple[Scenario, ...]]:
