@@ -710,6 +710,38 @@ async def _run_async(args, cfg: Config) -> int:
     tasks = TaskStore(Path(cfg.data_dir) / "tasks.sqlite", session=tele.session_id)
     from .act.ax import element_chain
 
+    store = None
+    if cfg.experience_enabled:
+        try:
+            from .experience import open_for_runtime
+
+            store = open_for_runtime(cfg)
+        except Exception as exc:
+            out(f"warning: experience store unavailable ({type(exc).__name__}: {exc}); continuing without it")
+    context = None
+    memory_cb = None
+    if store is not None:
+        from .experience import AttemptContext
+        from .experience.retrieve import recall_hint
+        from .platforms import resolve_platform
+
+        context = AttemptContext(
+            session_id=tele.session_id,
+            task_id=None,
+            platform=resolve_platform(None),
+            mode="live",
+            provider=provider.name,
+            decider=getattr(decider, "name", decider_spec),
+            user_started=True,
+            target_app=None,
+        )
+        host_platform = resolve_platform(None)
+
+        def memory_cb(task: str):
+            return recall_hint(
+                store, task, platform=host_platform, top_k=cfg.experience_top_k, max_chars=cfg.experience_max_chars
+            )
+
     brain = Brain(
         provider=provider,
         decider=decider,
@@ -723,6 +755,7 @@ async def _run_async(args, cfg: Config) -> int:
         printer=out,
         cursor=cursor_position,
         ax_chain=None if sys.platform == "win32" else element_chain,
+        memory=memory_cb,
         config=BrainConfig(
             max_turns=cfg.max_turns,
             max_seconds=cfg.max_seconds,
@@ -762,30 +795,6 @@ async def _run_async(args, cfg: Config) -> int:
                 "input tap on: Esc twice within 1 s stops everything"
                 + ("; your input pauses the agent" if live else "")
             )
-
-    store = None
-    if cfg.experience_enabled:
-        try:
-            from .experience import open_for_runtime
-
-            store = open_for_runtime(cfg)
-        except Exception as exc:
-            out(f"warning: experience store unavailable ({type(exc).__name__}: {exc}); continuing without it")
-    context = None
-    if store is not None:
-        from .experience import AttemptContext
-        from .platforms import resolve_platform
-
-        context = AttemptContext(
-            session_id=tele.session_id,
-            task_id=None,
-            platform=resolve_platform(None),
-            mode="live",
-            provider=provider.name,
-            decider=getattr(decider, "name", decider_spec),
-            user_started=True,
-            target_app=None,
-        )
 
     task_text = args.text
     voice_task = None

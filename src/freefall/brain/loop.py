@@ -204,7 +204,12 @@ class Brain:
         user_idle: Callable[[], float] | None = None,
         pointer=None,
         elements=None,
+        memory: Callable[[str], str | None] | None = None,
     ):
+        # memory(task) -> past-experience hint (docs/learning.md). The hint
+        # reaches the model as private context, never the run logs, and the
+        # callback is the caller's: the Brain knows no SQLite.
+        self.memory = memory
         self.provider = provider
         # Pointer lane for `point "..."` lines; None = not available here.
         self.pointer = pointer
@@ -1075,6 +1080,16 @@ class Brain:
         self.task = task
         self._input_tokens: int | None = None
         self._output_tokens: int | None = None
+        if self.memory is not None and not self.cfg.guide:
+            # Read-only recall; a failing callback never touches the task.
+            try:
+                hint = self.memory(task)
+            except Exception as exc:
+                self.print(f"memory recall failed: {type(exc).__name__}")
+                hint = None
+            if hint:
+                self.hints.append(hint)
+                self.private_hints.append(hint)
         start = self.clock.now()
         if self.tasks.active() is None:
             self.tasks.add(task, activate=True)

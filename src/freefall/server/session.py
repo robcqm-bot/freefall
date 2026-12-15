@@ -603,6 +603,20 @@ class Session:
         """planning=True: the provider writes the lines (a task), not the owner (`act`).
         model: a provider object to use instead of building one (instant commands)."""
         cfg = self.cfg
+        memory = None
+        if self.experience is not None and self.mode != "guide":
+            # Episodic memory (docs/learning.md): lexical recall of past
+            # attempts, injected as private untrusted context. Never in Guide.
+            from ..experience.retrieve import recall_hint
+
+            _platform = resolve_platform(self.platform)
+            _top_k = getattr(cfg, "experience_top_k", 3)
+            _max_chars = getattr(cfg, "experience_max_chars", 1200)
+            _store = self.experience
+
+            def memory(task: str):
+                return recall_hint(_store, task, platform=_platform, top_k=_top_k, max_chars=_max_chars)
+
         if model is None:
             decision = get_decider(decider or cfg.decider, cfg)
         else:
@@ -625,6 +639,7 @@ class Session:
             pointer=None if guide else self.pointer(),  # the pointer lane clicks: never in Guide
             elements=self.elements if self.target_app and not self.local else None,
             telemetry=self.telemetry,
+            memory=memory,
             config=BrainConfig(
                 dry_run=self.mode == "dry-run",
                 max_turns=cfg.max_turns,

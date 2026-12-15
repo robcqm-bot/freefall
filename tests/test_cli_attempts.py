@@ -290,3 +290,41 @@ def test_cli_disabled_creates_no_store(tmp_path, monkeypatch):
 
     assert cmd_run(cli_args(live=False)) == 0
     assert not (tmp_path / "experience.sqlite").exists()
+def test_cli_memory_callback_wiring(tmp_path, monkeypatch):
+    """The CLI passes a recall callback when the store is enabled, None otherwise."""
+    captured = {}
+
+    class RecordingBrain:
+        instances = []
+
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+            self.interrupt = lambda *a: None
+            RecordingBrain.instances.append(self)
+
+        async def run(self, task):
+            return SimpleNamespace(
+                status="done", summary="ok", turns=1, commands=0, timings=[], error=None,
+                verified_p=None, input_tokens=None, output_tokens=None,
+            )
+
+    monkeypatch.setenv("FREEFALL_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("FREEFALL_RUNS_DIR", str(tmp_path / "runs"))
+    monkeypatch.setenv("FREEFALL_EXPERIENCE_ENABLED", "1")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-12345678")
+    patch_cli_stack(monkeypatch)
+    monkeypatch.setattr("freefall.brain.Brain", RecordingBrain)
+    from freefall.cli import cmd_run
+
+    assert cmd_run(cli_args(live=True)) == 0
+    brain = RecordingBrain.instances[-1]
+    assert callable(brain.memory)
+    hint = brain.memory("open the downloads folder")  # empty store: no hint, no crash
+    assert hint is None
+
+    # Disabled: no callback at all.
+    RecordingBrain.instances.clear()
+    monkeypatch.setenv("FREEFALL_EXPERIENCE_ENABLED", "0")
+    assert cmd_run(cli_args(live=True)) == 0
+    brain = RecordingBrain.instances[-1]
+    assert brain.memory is None
