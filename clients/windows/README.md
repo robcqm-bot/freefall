@@ -73,6 +73,12 @@ appeared in any tree, every read and frame was the fixture's, a full-screen
 frame is a JPEG of the primary display, and the hooks turn the user's Esc
 twice into a stop while ignoring the agent's own tagged Esc.
 
+For the evaluation harness, the same fixture binary accepts
+`freefall-fixture.exe --status PATH`: it atomically writes a small JSON state
+file (`ready`, `name`, `pressed`, `last_pressed_name`) for the Windows
+`windows-fixtures` suite. It is a test-only surface and never records the
+Password field.
+
 ## What has never run on real Windows
 
 Everything under `src/win/`, the fixture app and `tests/e2e_windows.rs` have

@@ -110,6 +110,43 @@ flowchart LR
 - **Brain server.** `freefall serve` runs the planner, decision model, safety gate and task list behind a local WebSocket. The macOS app streams frames and audio to it.
 - **Out of your way.** The app acts in Background mode by default and asks only before sending, deleting, paying or entering a password. Esc twice stops everything. The command line stays dry-run unless you pass `--live`. See [Safety](#safety).
 
+## Local learning (preview)
+
+Freefall can keep an **opt-in** local record of its own planner attempts,
+compare offline evaluation reports, and run small declarative skills. These
+features are previews: nothing is uploaded, there is no telemetry, no
+marketplace and no automatic improvement of prompts, skills or models.
+
+```toml
+# ~/.config/freefall/config.toml (or an explicit --config file)
+experience_enabled = true        # off by default; creates no database while off
+experience_retention_days = 90   # 0 = keep until you delete
+experience_top_k = 3             # past attempts offered to the planner
+experience_max_chars = 1200      # prompt hint budget
+skills_enabled = true            # false: no skill listing or expansion
+```
+
+```bash
+freefall experience status
+freefall experience list
+freefall experience search "open the downloads folder"
+freefall experience report --format md
+freefall eval list
+freefall eval run --suite contract
+freefall eval compare baseline.json candidate.json
+freefall skill validate manifest.json
+freefall skill draft --attempt a_0123abc --name my_skill --version 1.0.0 --out my_skill.json
+```
+
+The store lives at `<data_dir>/experience.sqlite` and holds redacted text,
+steps, counters and verification evidence — never frames, audio, keys or
+file contents. Skills are JSON data (never code), every expanded step goes
+through the same Safety Gate, and postcondition checks only read files.
+Real-model fixture evaluations use private capture and require
+`--allow-desktop`; they are manual, not part of CI. See
+[docs/learning.md](docs/learning.md) for configuration, commands, checks,
+privacy limits and how to reproduce a baseline.
+
 ## Command line
 
 `make app` (or `make brain-only` to skip the app) puts the `freefall` command in `.venv`. To install by hand instead:

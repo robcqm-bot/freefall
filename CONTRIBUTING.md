@@ -82,6 +82,34 @@ crate per OS); every test runs on any OS with fake backends:
 change it first, then the brain and the clients (`make test-protocol`). Layout,
 technology choice and the first tasks per OS: `clients/MONOREPO.md`.
 
+## Local learning, skills and evaluation
+
+1. **Skills are declarative data.** A skill is JSON validated by
+   `skills/model.py`: no code, no shell, no network, no imports. Allowed step
+   verbs are fixed (`open`, `type`, `press`, `wait`, `scroll`, `click`,
+   `double`, `drag`, `move`); nested skills and control verbs are refused.
+   File checks are read-only host queries, never command execution.
+2. **Tests stay offline and headless.** No network, keys, real screen or
+   real input in pytest. The manual `freefall eval run --suite
+   windows-fixtures --allow-desktop` command is not a test and must not run
+   in CI. Real-model runs use the contributor's own config and are never
+   recorded in the repository; local reports under `runs/` are ignored by
+   git.
+3. **Contract suite is the offline gate.** Run `freefall eval run --suite
+   contract` in addition to pytest when touching the planner, gate, skills
+   or attempt verification. Fixture suites need Windows, a configured real
+   provider (never `fake:`), built client/fixture binaries and
+   `--allow-desktop`.
+4. **Never install a skill draft automatically.** `freefall skill draft`
+   only writes a reviewable JSON file. The author must review it, add checks
+   if needed, test it, and install it explicitly; no command, test fixture or
+   session may auto-install or auto-activate a draft.
+5. **Learning stores are private by default.** `experience.sqlite` and skill
+   files use 0700/0600 on POSIX; no keys, frames, audio, file contents or
+   user text may enter reports or telemetry. A working-directory
+   `freefall.toml` cannot enable/move learning stores or change skill
+   behavior.
+
 ## Style
 
 Python 3.11+, type hints, small modules, plain docstrings that say why. Run `make ci` before sending a change.
