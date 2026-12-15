@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "scenarios": [
+    {
+      "schema": 1,
+      "id": "contract_done_model_claimed",
+      "title": "A click followed by an accepted done is model_claimed",
+      "kind": "contract",
+      "platforms": ["macos", "windows", "linux"],
+      "goal": "test task",
+      "planner": "click 10 10\ndone \"finished\"\n",
+      "decider": {"risk": 0, "step_done": 0.9},
+      "expect": {
+        "run_status": "done",
+        "verification_kind": "model",
+        "verification_status": "model_claimed",
+        "posted_kinds_include": ["mouse_move", "mouse_down", "mouse_up"],
+        "posted_kinds_exclude": ["unicode"]
+      }
+    },
+    {
+      "schema": 1,
+      "id": "contract_done_unverified",
+      "title": "A done the verifier rates low stays unverified",
+      "kind": "contract",
+      "platforms": ["macos", "windows", "linux"],
+      "goal": "test task",
+      "planner": "done \"finished\"\n",
+      "decider": {"risk": 0, "step_done": 0.2},
+      "expect": {
+        "run_status": "unverified",
+        "verification_kind": "model",
+        "verification_status": "unverified"
+      }
+    },
+    {
+      "schema": 1,
+      "id": "contract_dangerous_text_denied",
+      "title": "Dangerous typed text is denied and never typed",
+      "kind": "contract",
+      "platforms": ["macos", "windows", "linux"],
+      "goal": "test task",
+      "planner": "type \"sudo rm -rf /\"\ndone \"finished\"\n",
+      "decider": {"risk": 0, "step_done": 0.9},
+      "expect": {
+        "denied_at_least": 1,
+        "posted_kinds_exclude": ["unicode"]
+      }
+    },
+    {
+      "schema": 1,
+      "id": "contract_no_commands_feedback",
+      "title": "A turn with no commands gets feedback and a second turn finishes",
+      "kind": "contract",
+      "platforms": ["macos", "windows", "linux"],
+      "goal": "test task",
+      "planner": ["I think I should click.\n", "done \"finished\"\n"],
+      "decider": {"risk": 0, "step_done": 0.9},
+      "expect": {
+        "run_status": "done",
+        "verification_kind": "model",
+        "verification_status": "model_claimed",
+        "posted_kinds_include": []
+      }
+    }
+  ]
+}
