@@ -1,6 +1,7 @@
 import asyncio
 import sys
 
+import pytest
 from PIL import Image
 
 from freefall.capture.gate import ChangeGate, downscale, encode_jpeg, fit_size
@@ -17,6 +18,12 @@ def run(coro):
     return asyncio.run(coro)
 
 
+posix_owner_only = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="POSIX permission bits; Windows uses ACLs",
+)
+
+
 def test_deny_dangerous_text_without_asking_decider():
     d = FakeDecider({"risk": 0})
     v = run(SafetyGate(d).check(parse_line('type "sudo rm -rf /"')))
@@ -29,13 +36,20 @@ def test_deny_sees_through_shell_obfuscation_and_multiline_asks():
         assert run(SafetyGate(d).check(parse_line(line))).action == "deny", line
     assert d.calls == []
     v = run(SafetyGate(FakeDecider({"risk": 0})).check(parse_line(r'type "ls\nrm x"')))
-    assert v.action == "confirm" and "multiline" in v.reason
+    if sys.platform == "win32":
+        # The newline puts rm at a command position, so the Windows deny
+        # rules stop the line outright instead of asking.
+        assert v.action == "deny" and v.reason == "dangerous shell text"
+    else:
+        assert v.action == "confirm" and "multiline" in v.reason
     assert run(SafetyGate(FakeDecider({"risk": 0})).check(parse_line('type "hello"'))).action == "allow"
 
 
 def test_rule_confirm_beats_low_risk():
     # Deleting files by shortcut asks even when the decider says low risk.
-    for line in ("press cmd+delete", "press cmd+shift+delete"):
+    lines = ("press shift+forwarddelete", "press shift+delete") if sys.platform == "win32" \
+        else ("press cmd+delete", "press cmd+shift+delete")
+    for line in lines:
         assert run(SafetyGate(FakeDecider({"risk": 0})).check(parse_line(line))).action == "confirm", line
 
 
@@ -49,7 +63,10 @@ def test_decider_risk_threshold_and_normalization():
 
 def test_confirmation_cannot_be_split_or_padded():
     gate = SafetyGate(FakeDecider({"risk": 0}))
-    for line in ("press rightcmd+delete", "press cmd+a+delete", "press cmd+option+delete"):
+    lines = ("press rightshift+forwarddelete", "press shift+control+forwarddelete",
+             "press shift+option+forwarddelete") if sys.platform == "win32" \
+        else ("press rightcmd+delete", "press cmd+a+delete", "press cmd+option+delete")
+    for line in lines:
         assert run(gate.check(parse_line(line))).action == "confirm", line
 
 
@@ -150,6 +167,7 @@ def test_task_store(tmp_path):
     assert s.activate(99) is None
 
 
+@posix_owner_only
 def test_run_logs_are_owner_only(tmp_path):
     from freefall.clock import SessionClock
     from freefall.telemetry import Telemetry, read_run

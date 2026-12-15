@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import sys
 from contextlib import asynccontextmanager
 from io import BytesIO
 
@@ -335,7 +336,12 @@ def test_cli_live_without_a_terminal_aborts_cleanly(monkeypatch, capsys):
 
     monkeypatch.setattr("builtins.input", no_tty)
     assert main(["run", "--live", "--provider", "openai:gpt-test", "--text", "hi", "--no-tap"]) == 2
-    assert "no terminal" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    if sys.platform == "win32":
+        # On Windows the input hooks are required first, before the prompt.
+        assert "Windows live input requires the Esc and user-input hooks. Remove --no-tap." in out
+    else:
+        assert "no terminal" in out
 
 
 def test_voice_that_stays_on_this_mac_is_never_moved_to_deepseek(monkeypatch):
