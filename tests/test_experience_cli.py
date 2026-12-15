@@ -161,3 +161,45 @@ def test_status_and_list_do_not_create_a_store(tmp_path, monkeypatch, capsys):
 def test_list_limit_out_of_range_is_usage_error(tmp_path, monkeypatch, capsys):
     assert run_cli(monkeypatch, tmp_path, "list", "--limit", "0") == 2
     assert run_cli(monkeypatch, tmp_path, "list", "--limit", "201") == 2
+
+
+def test_search_finds_attempts_and_hides_steps(tmp_path, monkeypatch, capsys):
+    seed(tmp_path, n=2)
+    assert run_cli(monkeypatch, tmp_path, "search", "downloads", "--limit", "5") == 0
+    out = capsys.readouterr().out
+    assert "a_seed0" in out and "a_seed1" in out
+    assert "downloads" in out
+    assert "click" not in out and 'done "did it"' not in out  # no steps, no summary
+
+
+def test_search_no_results_and_empty_terms(tmp_path, monkeypatch, capsys):
+    seed(tmp_path, n=1)
+    assert run_cli(monkeypatch, tmp_path, "search", "zzz unmatched term") == 0
+    assert "no matching attempts" in capsys.readouterr().out
+    assert run_cli(monkeypatch, tmp_path, "search", "a b c") == 0
+    assert "no searchable terms" in capsys.readouterr().out
+
+
+def test_search_missing_store_creates_nothing(tmp_path, monkeypatch, capsys):
+    assert run_cli(monkeypatch, tmp_path, "search", "downloads") == 0
+    assert "no experience store" in capsys.readouterr().out
+    assert not (tmp_path / "experience.sqlite").exists()
+
+
+def test_search_limit_cap_is_usage_error(tmp_path, monkeypatch, capsys):
+    seed(tmp_path, n=1)
+    assert run_cli(monkeypatch, tmp_path, "search", "downloads", "--limit", "51") == 2
+    assert run_cli(monkeypatch, tmp_path, "search", "downloads", "--limit", "0") == 2
+    assert "--limit" in capsys.readouterr().err
+
+
+def test_search_spans_platforms(tmp_path, monkeypatch, capsys):
+    seed(tmp_path, n=1)
+    seed_store = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
+    try:
+        seed_store.record(make_row(5, platform="macos", goal="task number 5: open the downloads folder on a mac"))
+    finally:
+        seed_store.close()
+    assert run_cli(monkeypatch, tmp_path, "search", "downloads") == 0
+    out = capsys.readouterr().out
+    assert "windows" in out and "macos" in out  # management search has no platform filter

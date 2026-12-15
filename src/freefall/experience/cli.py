@@ -22,6 +22,7 @@ def run(args) -> int:
         "list": _list,
         "show": _show,
         "forget": _forget,
+        "search": _search,
     }.get(getattr(args, "experience_cmd", ""))
     if handler is None:
         print("error: unknown experience subcommand", file=sys.stderr)
@@ -129,6 +130,36 @@ def _show(args) -> int:
         return 0
     finally:
         store.close()
+
+
+def _search(args) -> int:
+    from ..experience.retrieve import search as lexical_search
+    from ..experience.retrieve import terms
+
+    limit = getattr(args, "limit", 5)
+    if limit < 1 or limit > 50:
+        print("error: --limit must be an integer in 1..50", file=sys.stderr)
+        return 2
+    query = getattr(args, "query", "")
+    if not terms(query):
+        print("no searchable terms in the query (3+ character words)")
+        return 0
+    store = _open_for_management(args)
+    if store is None:
+        print("no experience store")
+        return 0
+    try:
+        # Management search looks across every platform: no filter here.
+        rows = lexical_search(store, query, limit=limit)
+    finally:
+        store.close()
+    if not rows:
+        print("no matching attempts")
+        return 0
+    for row in rows:
+        goal = (row.get("goal") or "")[:120]
+        print(f"{row['id']}\t{_iso(row.get('ended_at'))}\t{row.get('platform')}\t{row.get('run_status')}\t{goal}")
+    return 0
 
 
 def _forget(args) -> int:

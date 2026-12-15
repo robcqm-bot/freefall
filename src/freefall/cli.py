@@ -1254,6 +1254,10 @@ def build_parser() -> argparse.ArgumentParser:
     targets.add_argument("--before", metavar="YYYY-MM-DD", help="delete attempts ended before this UTC date")
     ex_forget.add_argument("--yes", action="store_true", help="confirm the deletion")
     ex_forget.set_defaults(func=experience_entry)
+    ex_search = ex_sub.add_parser("search", help="lexically search past attempts across platforms")
+    ex_search.add_argument("query", help="natural-language query (>=3-char words are matched)")
+    ex_search.add_argument("--limit", type=int, default=5, help="1..50 matches (default 5)")
+    ex_search.set_defaults(func=experience_entry)
     return p
 
 
