@@ -1,6 +1,7 @@
 """Per-run bridge from the streaming planner to an acknowledging client."""
 
 import base64
+import math
 import uuid
 from io import BytesIO
 
@@ -47,29 +48,105 @@ def crop_png(frame, a):
     return dict(png=base64.b64encode(buf.getvalue()).decode("ascii"), width=crop.width, height=crop.height)
 
 
+STALE_PATCH_W = 240
+STALE_PATCH_H = 108
+STALE_PIXEL_DELTA = 84
+STALE_CHANGE_RATIO = 0.003
+STALE_MIN_CHANGED = 8
+
+
 def stale(cmd, frame, latest, now):
+    """Whether a coordinate command's target changed since its reference frame.
+
+    A newer frame is compared even inside the old 1.5 s settle period: the frame
+    sequence, not wall time, decides whether there is something new to check. If
+    no newer frame exists, this adds no denial and the command keeps the existing
+    policy (this is not a fresh-screen guarantee). Element references are skipped
+    because the client re-reads the element before acting.
+
+    Each target gets a context patch (up to 240x108) around it; drag endpoints
+    (and any other x2/y2 target) are checked too. A pixel counts as changed when
+    the sum of its RGB differences exceeds 84, and the patch counts as changed
+    when more than max(8, 0.3% of its pixels) are. That leaves room for JPEG
+    noise and a caret without accepting a different button. A decode failure is
+    treated as a changed target, never as equality.
+
+    `now` is accepted for callers and tests but no longer controls the decision.
+    """
     if cmd.verb in ELEMENT_REF_VERBS:
         return False  # the client re-reads the element itself before acting
-    point = target(cmd, frame)
-    if not point or latest is frame or now - frame.t <= 1.5:
+    if frame is None or latest is None:
         return False
-    if (frame.width, frame.height, frame.meta.get("display")) != (
+    point = target(cmd, frame)
+    if not point or latest is frame or latest.seq <= frame.seq:
+        return False
+    if (frame.width, frame.height, frame.meta.get("display"), frame.meta.get("scale")) != (
         latest.width,
         latest.height,
         latest.meta.get("display"),
+        latest.meta.get("scale"),
     ):
         return True
     if frame.jpeg == latest.jpeg:
         return False
-    x, y = point["x"], point["y"]
-    u, v = cmd.args.get("x2", x), cmd.args.get("y2", y)
-    box = (min(x, u) - 8, min(y, v) - 8, max(x, u) + 9, max(y, v) + 9)
+    try:
+        with Image.open(BytesIO(frame.jpeg)) as old, Image.open(BytesIO(latest.jpeg)) as new:
+            old_img, new_img = old.convert("RGB"), new.convert("RGB")
+            if old_img.size != new_img.size:
+                return True
+            boxes = _target_patches(cmd, point, old_img.size)
+            if not boxes:
+                return True
+            for box in boxes:
+                if _patch_changed(old_img.crop(box), new_img.crop(box)):
+                    return True
+    except Exception:
+        return True
+    return False
 
-    def pixels(f):
-        with Image.open(BytesIO(f.jpeg)) as im:
-            return im.crop(box).tobytes()
 
-    return pixels(frame) != pixels(latest)
+def _target_points(cmd, point):
+    points = [(point["x"], point["y"])]
+    if "x2" in cmd.args and "y2" in cmd.args:
+        points.append((cmd.args["x2"], cmd.args["y2"]))
+    return points
+
+
+def _target_patches(cmd, point, size):
+    width, height = size
+    patch_w, patch_h = min(STALE_PATCH_W, width), min(STALE_PATCH_H, height)
+    if patch_w <= 0 or patch_h <= 0:
+        return []
+    boxes = []
+    for x, y in _target_points(cmd, point):
+        left = max(0, min(width - patch_w, round(x - patch_w / 2)))
+        top = max(0, min(height - patch_h, round(y - patch_h / 2)))
+        box = (left, top, left + patch_w, top + patch_h)
+        if box not in boxes:
+            boxes.append(box)
+    return boxes
+
+
+def _patch_changed(old, new):
+    old_bytes, new_bytes = old.tobytes(), new.tobytes()
+    if old_bytes == new_bytes:
+        return False
+    if len(old_bytes) != len(new_bytes):
+        return True
+    pixels = len(old_bytes) // 3
+    limit = max(STALE_MIN_CHANGED, math.ceil(pixels * STALE_CHANGE_RATIO))
+    changed = 0
+    for i in range(0, len(old_bytes), 3):
+        if (
+            abs(old_bytes[i] - new_bytes[i])
+            + abs(old_bytes[i + 1] - new_bytes[i + 1])
+            + abs(old_bytes[i + 2] - new_bytes[i + 2])
+            > STALE_PIXEL_DELTA
+        ):
+            changed += 1
+            if changed > limit:
+                return True
+    return False
 
 
 class WireGate(SafetyGate):
@@ -163,6 +240,8 @@ class WireSink(Executor):
         if cmd.verb in ("task", "note"):
             await s.publish_tasks()
         if s.local:
+            if stale(cmd, frame, s.ring.newest(), s.clock.now()):
+                return ExecResult(cmd, error="stale_target")
             res = await super().execute(cmd, frame)
             if cmd.verb == "scroll" and res.error is None:
                 s.last_scroll = (s.clock.now(), cmd.args["dx"], cmd.args["dy"])
