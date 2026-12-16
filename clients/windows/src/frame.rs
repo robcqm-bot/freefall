@@ -16,10 +16,10 @@ pub struct Bgra {
 pub const MAX_WIDTH: u32 = 1920;
 
 /// Whether a captured frame's content size has pixels to read. Windows
-/// Graphics Capture sends 0x0 (or negative) sizes while a window is
-/// minimized or being resized; such a frame is skipped.
-pub fn has_pixels(width: i32, height: i32) -> bool {
-    width > 0 && height > 0
+/// A frame's content (`[width, height]`) holds pixels. A minimized window
+/// can send a frame that has none; the last frame with pixels stands.
+pub fn has_pixels(content: [i32; 2]) -> bool {
+    content[0] > 0 && content[1] > 0
 }
 
 impl Bgra {
@@ -194,10 +194,10 @@ mod tests {
 
     #[test]
     fn empty_capture_frames_have_no_pixels() {
-        assert!(!has_pixels(0, 720));
-        assert!(!has_pixels(1280, 0));
-        assert!(!has_pixels(-1, -1));
-        assert!(has_pixels(1280, 720));
+        assert!(!has_pixels([0, 720]));
+        assert!(!has_pixels([1280, 0]));
+        assert!(!has_pixels([-1, -1]));
+        assert!(has_pixels([1280, 720]));
     }
 
     fn solid(w: u32, h: u32, bgr: [u8; 3]) -> Bgra {
@@ -226,6 +226,16 @@ mod tests {
         assert!(cut_off([900, 379], [522, 379]), "wider");
         assert!(cut_off([522, 640], [522, 379]), "taller");
         assert!(cut_off([900, 300], [522, 379]), "wider and shorter is still cut off");
+    }
+
+    #[test]
+    fn a_frame_without_width_or_height_has_no_pixels() {
+        assert!(has_pixels([522, 379]));
+        assert!(has_pixels([1, 1]));
+        assert!(!has_pixels([0, 379]), "no width");
+        assert!(!has_pixels([522, 0]), "no height");
+        assert!(!has_pixels([0, 0]));
+        assert!(!has_pixels([-1, -1]));
     }
 
     #[test]
