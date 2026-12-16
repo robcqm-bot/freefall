@@ -1,3 +1,5 @@
+> **Fork additions (robcqm-bot):** SelfForge v0 (local evaluation, experience and skills) and Faro v0 (localized instant commands and target-freshness guarding). See [README.robcqm.md](README.robcqm.md) for a summary in Spanish. The original Freefall README follows.
+
 <h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/freefall-logo-dark.png">
