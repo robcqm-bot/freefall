@@ -1,8 +1,9 @@
 """Drawing on screen: the draw grammar, its limits, the capability gate, soft
 failures, draw.event feedback and the answer card (docs/draw.md).
 
-No TCP, no model calls, no OS input: the server runs on a unix socket, the
-planner is the scripted fake provider and the test plays the client.
+No model calls, no OS input: the server runs on a unix socket (loopback TCP on
+Windows, ws_test_server.py), the planner is the scripted fake provider and the
+test plays a Mac client: only the Mac client draws so far.
 """
 
 import asyncio
@@ -279,6 +280,7 @@ def test_repeated_draw_feedback_is_dropped():
 # ----------------------------------------------------------------- prompts
 def test_prompts_offer_drawing_only_to_clients_that_draw():
     assert DRAW_SECTION in system_prompt() and DRAW_SECTION not in system_prompt(draw=False)
+    # The Mac wording: the guide prompts name the client's OS (None: the brain's own).
     guide = system_prompt(guide=True, platform="macos")
     assert guide == GUIDE_PROMPT and 'answer "text"' in guide and "Start with answer" in guide
     assert system_prompt(guide=True, draw=False, platform="macos") == GUIDE_PROMPT_V1
@@ -298,7 +300,13 @@ async def client(mode="guide", capabilities=("ax.query", "ax.elements", "draw", 
     hub = Hub(Config(provider="fake", decider="fake", stt="fake:search"))
     with socket_dir() as tmp:
         async with ws_connection(hub.websocket, Path(tmp) / "ws") as ws:
-            create = dict(mode=mode, modes=["dry-run", "background", mode], capabilities=list(capabilities))
+            # A Mac client: drawing is not in the Windows and Linux clients yet.
+            create = dict(
+                mode=mode,
+                modes=["dry-run", "background", mode],
+                capabilities=list(capabilities),
+                platform="macos",
+            )
             if target:
                 create["target_app"] = target
             await send(ws, "session.create", **create)
@@ -344,7 +352,7 @@ def test_guide_answers_in_writing_and_draws(monkeypatch):
                 'box #2 "Then this" @go',
                 "pen 10 40 30 0 speed=1600",
             ]
-            assert s.acted == []  # the click was refused in Guide, nothing acted
+            assert not s.acted  # the click was refused in Guide, nothing acted
             prompt = planner.calls[0]["messages"][0].content
             assert "Start with answer" in prompt and DRAW_VISIBLE_NOTE in prompt
             # The written answer is the guide history's answer.
@@ -364,7 +372,7 @@ def test_a_client_without_draw_gets_only_v1_lines(monkeypatch):
             await until(ws, "task.updated", state="done")
             assert lines == ["circle 40 18 12", 'say "done"']
             prompt = planner.calls[0]["messages"][0].content
-            expected = system_prompt(guide=True, draw=False)
+            expected = system_prompt(guide=True, draw=False, platform="macos")
             assert prompt == expected or prompt.startswith(expected[:200])
 
     asyncio.run(run())

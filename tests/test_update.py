@@ -219,7 +219,7 @@ def test_download_verifies_and_writes_only_into_folder(gh, feed_dir, key, tmp_pa
     assert Path(out["path"]) == out_dir / "Freefall-macOS.dmg"
     assert Path(out["path"]).read_bytes() == DMG
     assert seen[-1] == len(DMG)
-    if sys.platform != "win32":
+    if sys.platform != "win32":  # POSIX modes; Windows reports 0o777 for any folder
         assert oct(out_dir.stat().st_mode & 0o777) == "0o700"
     else:
         assert out_dir.is_dir()

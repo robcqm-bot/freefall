@@ -16,14 +16,10 @@ from PIL import Image
 from freefall import instant
 from freefall.commands import Command, Rejected, parse_line
 from freefall.config import Config
-from freefall.platforms import local_platform
 from freefall.safety.gate import SafetyGate
 from freefall.server import Hub
 from freefall.server.session import HEADER
 from ws_test_server import socket_dir, ws_connection
-
-ZOOM_MODIFIER = "cmd" if local_platform() == "macos" else "control"
-
 
 # ------------------------------------------------------------------ grammar
 @pytest.mark.parametrize(
@@ -47,8 +43,8 @@ ZOOM_MODIFIER = "cmd" if local_platform() == "macos" else "control"
         ("one more page", "scroll", dict(pages=1.0)),
         ("next tab", "press", dict(keys=("control", "tab"))),
         ("go to the previous tab", "press", dict(keys=("control", "shift", "tab"))),
-        ("zoom in", "press", dict(keys=(ZOOM_MODIFIER, "="))),
-        ("zoom out", "press", dict(keys=(ZOOM_MODIFIER, "-"))),
+        ("zoom in", "press", dict(keys=("cmd", "="))),
+        ("zoom out", "press", dict(keys=("cmd", "-"))),
         ("press cmd+t", "press", dict(keys=("cmd", "t"))),
         ("press command shift t", "press", dict(keys=("cmd", "shift", "t"))),
         ("press return", "press", dict(keys=("return",))),
@@ -64,7 +60,7 @@ ZOOM_MODIFIER = "cmd" if local_platform() == "macos" else "control"
     ],
 )
 def test_grammar_matches(text, kind, extra):
-    m = instant.match(text)
+    m = instant.match(text, platform="macos")  # cmd zoom; ctrl off macOS (test_platform.py)
     assert m is not None and m.kind == kind
     for k, v in extra.items():
         assert getattr(m, k) == v
@@ -138,11 +134,11 @@ def test_a_page_is_most_of_the_frame_height_and_another_page_repeats_it():
 def test_plan_lines_parse_and_pass_through_the_gate():
     lines = []
     for text in ["scroll down", "next tab", "zoom in", "press cmd+t", "type hi", "open Safari"]:
-        lines += instant.plan(instant.match(text), 640, 400)
+        lines += instant.plan(instant.match(text, platform="macos"), 640, 400)
     assert lines == [
         "scroll 320 200 0 360",
         "press control+tab",
-        f"press {ZOOM_MODIFIER}+=",
+        "press cmd+=",
         "press cmd+t",
         'type "hi"',
         'open "Safari"',

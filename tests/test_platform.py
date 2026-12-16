@@ -11,7 +11,7 @@ from ws_test_server import socket_dir, ws_connection
 
 from freefall import instant, platforms
 from freefall.brain.prompt import SYSTEM_PROMPT, GUIDE_PROMPT, system_prompt
-from freefall.commands import Command, parse_line
+from freefall.commands import parse_line
 from freefall.config import Config
 from freefall.safety.gate import SafetyGate
 from freefall.server import Hub
@@ -84,11 +84,9 @@ def test_gate_uses_the_clients_platform_not_the_brains():
     assert mac.rule_check(parse_line("press shift+del")) is None
     for line in ("press alt+f4", "press win+r", "press win+l"):
         assert win.rule_check(parse_line(line)) is None, line
-    # Build the chord canonically: this host's parser would normalize
-    # "delete" to forwarddelete and miss the macOS combo under test.
-    assert win.rule_check(Command("press", {"keys": ["cmd", "delete"]}, "press cmd+delete")).action == "confirm", (
-        "macOS rules still hold"
-    )
+    # cmd+backspace is {cmd, delete} on every brain host; a Windows brain reads
+    # the word "delete" as forward delete (act/keys.py normalize_key).
+    assert win.rule_check(parse_line("press cmd+backspace")).action == "confirm", "macOS rules still hold"
     # A Windows client's typed text goes through the Windows shell deny rules.
     assert win.rule_check(parse_line('type "del /f /s /q *"')).action == "deny"
     assert mac.rule_check(parse_line('type "del /f /s /q *"')) is None
