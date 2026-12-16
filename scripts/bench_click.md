@@ -4,6 +4,9 @@ Run from the checkout with the Freefall environment active. The default
 requires no keys, desktop, network or native client. It sends nothing to the
 executor. A hit measures when the planner supplied a complete click command,
 before dispatch. Use `bench live` for the latency of an actual application task.
+This is not a voice benchmark: it starts at a planner call on a synthetic
+frame, so its timings cannot stand in for the time from the end of speech to
+the first visible change in a real app.
 
 ```sh
 python scripts/bench_click.py > smoke.json

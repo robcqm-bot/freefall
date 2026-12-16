@@ -71,3 +71,6 @@ summary digest used for matching.
   for arbitrary untrusted files or a guarantee of anonymization.
 
 Exit 2 means that no summary was published. The input is never modified.
+
+Exporting summarizes an existing report; it is not a measurement and does not
+replace the voice-to-first-change benchmark.
