@@ -47,7 +47,11 @@ if not defined TASK (
   endlocal
   goto ask
 )
-set "CHECK=!TASK: =!"
+rem Treat spaces- and tabs-only tasks as blank without altering TASK;
+rem eol^= clears for /f's default semicolon comment rule while keeping
+rem its default space-and-tab delimiters.
+set "CHECK="
+for /f eol^= %%a in ("!TASK!") do set "CHECK=1"
 if not defined CHECK (
   endlocal
   goto ask

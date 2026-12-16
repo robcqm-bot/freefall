@@ -267,6 +267,9 @@ def test_the_launcher_preserves_trailing_backslashes_and_skips_blank_tasks(tmp_p
         ("set a=1 & echo b | findstr ^c <in >out", "set a=1 & echo b | findstr ^c <in >out"),
         ("Hello! World! 100% %PATH%", "Hello! World! 100% %PATH%"),
         (r"open (C:\Temp\a)", r"open (C:\Temp\a)"),
+        ("a\tb\\", "a\tb\\"),
+        (" \ta\tb\\", " \ta\tb\\"),
+        (";hello", ";hello"),
         (r"a&b|c<d>e^f(g)h%PATH%!TEMP!=1*2?3" + "\\", r"a&b|c<d>e^f(g)h%PATH%!TEMP!=1*2?3" + "\\"),
     ]
     for typed, expected in cases:
@@ -279,10 +282,10 @@ def test_the_launcher_preserves_trailing_backslashes_and_skips_blank_tasks(tmp_p
         assert res.returncode == 0 and res.stderr == "", (typed, res.returncode, res.stderr)
         assert json.loads(out_file.read_text(encoding="utf-8")) == ["--text", expected], typed
 
-    # Quote-only, space-only and empty lines re-prompt without leaking setlocal
-    # nesting (40 lines exceed cmd.exe's 32-level setlocal limit).
+    # Quote-only, space/tab-only and empty lines re-prompt without leaking
+    # setlocal nesting (45 lines exceed cmd.exe's 32-level setlocal limit).
     out_file.unlink(missing_ok=True)
-    reprompts = ['""', '"', "   ", '"  "', ""] * 8 + [r"open C:\Windows\Temp" + "\\"]
+    reprompts = ['""', '"', "   ", '"  "', "\t", " \t ", '"\t"', ' " \t " ', ""] * 5 + [r"open C:\Windows\Temp" + "\\"]
     inp_file.write_bytes(("\r\n".join(reprompts) + "\r\n").encode("ascii"))
     with inp_file.open("rb") as fh:
         res = subprocess.run(
