@@ -15,11 +15,11 @@ pub struct Bgra {
 /// frames over 16 MP, and models see less detail than this anyway).
 pub const MAX_WIDTH: u32 = 1920;
 
-/// Whether a captured frame's content size has pixels to read. Windows
-/// Graphics Capture sends 0x0 (or negative) sizes while a window is
-/// minimized or being resized; such a frame is skipped.
-pub fn has_pixels(width: i32, height: i32) -> bool {
-    width > 0 && height > 0
+/// Whether a captured frame's content (`[width, height]`) has pixels to read.
+/// A minimized window can send a frame that has none; the last frame with
+/// pixels stands.
+pub fn has_pixels(content: [i32; 2]) -> bool {
+    content[0] > 0 && content[1] > 0
 }
 
 impl Bgra {
@@ -48,6 +48,13 @@ impl Bgra {
         let i = (y as usize * self.width as usize + x as usize) * 4;
         &self.data[i..i + 4]
     }
+}
+
+/// A capture's buffers keep the size they were made with. A frame whose
+/// content (`[width, height]`) is larger than they are holds only the part
+/// that fits: the window grew since.
+pub fn cut_off(content: [i32; 2], buffers: [i32; 2]) -> bool {
+    content[0] > buffers[0] || content[1] > buffers[1]
 }
 
 fn clamp_rect(r: [f64; 4], w: u32, h: u32) -> Option<[u32; 4]> {
@@ -187,10 +194,10 @@ mod tests {
 
     #[test]
     fn empty_capture_frames_have_no_pixels() {
-        assert!(!has_pixels(0, 720));
-        assert!(!has_pixels(1280, 0));
-        assert!(!has_pixels(-1, -1));
-        assert!(has_pixels(1280, 720));
+        assert!(!has_pixels([0, 720]));
+        assert!(!has_pixels([1280, 0]));
+        assert!(!has_pixels([-1, -1]));
+        assert!(has_pixels([1280, 720]));
     }
 
     fn solid(w: u32, h: u32, bgr: [u8; 3]) -> Bgra {
@@ -210,6 +217,25 @@ mod tests {
         assert_eq!(b.data, (1..=16).collect::<Vec<u8>>());
         assert!(Bgra::from_rows(2, 2, 4, &rows).is_err());
         assert!(Bgra::from_rows(2, 3, 16, &rows).is_err());
+    }
+
+    #[test]
+    fn a_frame_is_cut_off_only_when_its_content_outgrew_the_buffers() {
+        assert!(!cut_off([522, 379], [522, 379]));
+        assert!(!cut_off([400, 300], [522, 379]), "a smaller window fits");
+        assert!(cut_off([900, 379], [522, 379]), "wider");
+        assert!(cut_off([522, 640], [522, 379]), "taller");
+        assert!(cut_off([900, 300], [522, 379]), "wider and shorter is still cut off");
+    }
+
+    #[test]
+    fn a_frame_without_width_or_height_has_no_pixels() {
+        assert!(has_pixels([522, 379]));
+        assert!(has_pixels([1, 1]));
+        assert!(!has_pixels([0, 379]), "no width");
+        assert!(!has_pixels([522, 0]), "no height");
+        assert!(!has_pixels([0, 0]));
+        assert!(!has_pixels([-1, -1]));
     }
 
     #[test]
