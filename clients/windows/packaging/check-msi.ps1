@@ -9,7 +9,7 @@
     its version and the uninstall command);
   - the Start menu entry "Freefall" points at freefall.cmd in the install folder;
   - the installed files are there, and the installed brain imports, with the
-    parts of pywin32 that mcp uses;
+    parts of pywin32 that mcp and the account sign-in use;
   - bin\ is on the machine PATH, and freefall-brain.cmd and freefall-windows.exe
     found by name there are the installed ones;
   - removing it takes away the entry, the Start menu entry, the folder and the
@@ -65,7 +65,7 @@ if ($Entry.Publisher -ne "Freefall") { throw "Apps and features: publisher '$($E
 if (-not ($Entry.UninstallString -match "MsiExec\.exe")) { throw "Apps and features: no uninstall command ($($Entry.UninstallString))" }
 Write-Host "Apps and features: $($Entry.DisplayName) $($Entry.DisplayVersion)"
 
-foreach ($f in @("freefall.cmd", "freefall-brain.cmd", "bin\freefall-brain.cmd", "bin\freefall-windows.exe", "brain\python\python.exe", "LICENSE.txt")) {
+foreach ($f in @("freefall.cmd", "freefall-brain.cmd", "bin\freefall-brain.cmd", "bin\freefall-cli.cmd", "bin\freefall-windows.exe", "brain\python\python.exe", "LICENSE.txt")) {
   if (-not (Test-Path -LiteralPath (Join-Path $InstallDir $f))) { throw "missing after install: $f" }
 }
 
@@ -86,7 +86,7 @@ Push-Location -LiteralPath $env:TEMP
 $OldPath = $env:Path
 $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 try {
-  foreach ($Name in @("freefall-brain.cmd", "freefall-windows.exe")) {
+  foreach ($Name in @("freefall-brain.cmd", "freefall-cli.cmd", "freefall-windows.exe")) {
     $Found = @(& where.exe $Name 2>$null)
     if ($LASTEXITCODE -ne 0 -or -not $Found) { throw "$Name is not on PATH after install" }
     $Want = Join-Path $BinDir $Name
@@ -97,6 +97,11 @@ try {
   $Help = & cmd.exe /d /c "freefall-brain.cmd --help" | Out-String
   if ($LASTEXITCODE -ne 0 -or $Help -notmatch "usage") { throw "freefall-brain.cmd --help by name failed: $Help" }
   Write-Host "freefall-brain.cmd by name: starts the brain"
+  $CliHelp = & cmd.exe /d /c "freefall-cli.cmd --help" | Out-String
+  if ($LASTEXITCODE -ne 0 -or $CliHelp -notmatch "deepseek-account") {
+    throw "freefall-cli.cmd --help by name failed: $CliHelp"
+  }
+  Write-Host "freefall-cli.cmd by name: runs the brain CLI"
 } finally {
   $env:Path = $OldPath
   Pop-Location
@@ -112,7 +117,7 @@ if ($Link.TargetPath -ne $Want) { throw "the Start menu entry points at '$($Link
 Write-Host "Start menu: Freefall -> $($Link.TargetPath)"
 
 $Python = Join-Path $InstallDir "brain\python\python.exe"
-& $Python -I -B -c "import freefall.cli, pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('installed brain imports')"
+& $Python -I -B -c "import freefall.cli, pywintypes, win32api, win32con, win32job, win32crypt, mcp.os.win32.utilities; print('installed brain imports')"
 if ($LASTEXITCODE -ne 0) { throw "the installed brain does not import" }
 
 Write-Host "uninstall"

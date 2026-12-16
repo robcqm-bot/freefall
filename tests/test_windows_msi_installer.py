@@ -161,7 +161,10 @@ def test_no_new_program_ships_for_the_start_menu():
     # path; nothing else that is a .exe is copied.
     assert 'Copy-Item -LiteralPath $Client[0] -Destination (Join-Path $Stage "bin")' in SCRIPT
     assert not re.search(r"Copy-Item[^\n]*\.exe", SCRIPT)
-    assert 'foreach ($Launcher in @("freefall.cmd", "freefall-brain.cmd", "bin\\freefall-brain.cmd"))' in SCRIPT
+    assert (
+        'foreach ($Launcher in @("freefall.cmd", "freefall-brain.cmd", "bin\\freefall-brain.cmd", '
+        '"bin\\freefall-cli.cmd"))' in SCRIPT
+    )
     assert '($Text -replace "`r?`n", "`r`n")' in SCRIPT, "launchers are written with CRLF"
 
 
@@ -187,7 +190,7 @@ def test_freefall_brain_cmd_works_by_name_from_path():
         '"bin\\freefall-brain.cmd"',
         '[Environment]::GetEnvironmentVariable("Path", "Machine")',
         "& where.exe $Name",
-        '@("freefall-brain.cmd", "freefall-windows.exe")',
+        '@("freefall-brain.cmd", "freefall-cli.cmd", "freefall-windows.exe")',
         'cmd.exe /d /c "freefall-brain.cmd --help"',
         "$env:Path = $OldPath",
         # Public #1131: bin\ is on the machine PATH and gone after uninstall;
@@ -308,7 +311,9 @@ def test_ci_and_release_install_check_and_remove_the_msi():
         "-notin @(0, 3010, 1641)",
         "still lists Freefall after uninstall",
         "is still there after uninstall",
-        "import freefall.cli, pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities",
+        "bin\\freefall-cli.cmd",
+        "freefall-cli.cmd --help",
+        "import freefall.cli, pywintypes, win32api, win32con, win32job, win32crypt, mcp.os.win32.utilities",
     ):
         assert needle in CHECK, needle
 
@@ -316,9 +321,10 @@ def test_ci_and_release_install_check_and_remove_the_msi():
 def test_only_what_the_brain_runs_is_shipped():
     for name in ('"setuptools"', '"_distutils_hack"', '"distutils-precedence.pth"', '"pythonwin"', '"win32comext"'):
         assert name in SCRIPT, name
-    assert '$Win32Keep = @("win32api.pyd", "win32job.pyd", "_win32sysloader.pyd")' in SCRIPT
-    # The build proves the pruned pywin32 still loads what mcp imports.
-    assert "import pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities" in SCRIPT
+    assert '$Win32Keep = @("win32api.pyd", "win32job.pyd", "_win32sysloader.pyd", "win32crypt.pyd")' in SCRIPT
+    # The build proves the pruned pywin32 still loads what mcp and the DeepSeek
+    # account token store need.
+    assert "import pywintypes, win32api, win32con, win32job, win32crypt, mcp.os.win32.utilities" in SCRIPT
     prune = SCRIPT.index("$Win32Keep")
     assert prune < SCRIPT.index("import pywintypes, win32api") and prune < SCRIPT.index("-m compileall")
 
