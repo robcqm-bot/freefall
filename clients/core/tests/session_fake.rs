@@ -1140,6 +1140,54 @@ fn blank_say_lines_are_not_spoken_and_failures_never_end_the_session() {
 }
 
 #[test]
+fn queued_say_lines_reach_the_voice_in_order() {
+    let (mut c, mut brain, calls) = spoken_session();
+    brain.say("say", json!({"text": "first reply"}));
+    brain.say("say", json!({"text": "second reply"}));
+    c.pump(T).unwrap();
+    c.pump(T).unwrap();
+    assert_eq!(
+        *calls.borrow(),
+        [Speak("first reply".into()), Speak("second reply".into())],
+        "each say is handed to the voice once, in arrival order, without a stop"
+    );
+}
+
+#[test]
+fn takeover_stops_speech() {
+    let (c, mut brain, _) = drive_session();
+    let voice = FakeSpeech::default();
+    let calls = voice.calls.clone();
+    let mut c = c.with_speech(Some(Box::new(voice)));
+    let r = command(&mut brain, &mut c, json!([cmd("c1", "hold shift")]));
+    assert_eq!(r[0]["ok"], json!(true), "{r:?}");
+    brain.say("say", json!({"text": "reading a long answer"}));
+    c.pump(T).unwrap();
+    c.set_user_monitor(monitor(vec![vec![CLICK]]));
+    assert_eq!(c.poll_user().unwrap(), Decision::Interrupt);
+    brain.expect("computer.input.nack");
+    assert_eq!(
+        *calls.borrow(),
+        [Speak("reading a long answer".into()), Stop],
+        "the user taking over silences the reply"
+    );
+}
+
+#[test]
+fn brain_disconnect_stops_speech() {
+    let (mut c, mut brain, calls) = spoken_session();
+    brain.say("say", json!({"text": "reading a long answer"}));
+    c.pump(T).unwrap();
+    drop(brain);
+    assert_eq!(c.pump(T).unwrap_err(), "brain closed the session");
+    assert_eq!(
+        *calls.borrow(),
+        [Speak("reading a long answer".into()), Stop],
+        "losing the brain interrupts the reply instead of leaving it speaking"
+    );
+}
+
+#[test]
 fn speech_is_opt_in_and_off_by_default() {
     use freefall_client_core::runner::{Tts, parse_args};
     let args = |v: &[&str]| parse_args(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
