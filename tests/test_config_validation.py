@@ -90,3 +90,13 @@ def test_valid_values_still_load(tmp_path):
         False,
         ["com.apple.Safari"],
     )
+
+
+def test_app_endpoint_override_reaches_the_brain(tmp_path, monkeypatch):
+    # The Swift app's Endpoint field hands the brain FREEFALL_<VENDOR>_BASE_URL
+    # (BrainLaunch.baseURLEnv); the brain must prefer it over [base_urls].
+    monkeypatch.setenv("FREEFALL_ANTHROPIC_BASE_URL", "https://gateway.example.com/v1")
+    monkeypatch.setenv("FREEFALL_OPENAI_COMPATIBLE_BASE_URL", "https://compat.example.com/v1")
+    cfg = load_config(write(tmp_path, '[base_urls]\nanthropic = "https://api.anthropic.com/v1"\n'))
+    assert cfg.base_url("anthropic") == "https://gateway.example.com/v1"
+    assert cfg.base_url("openai-compatible") == "https://compat.example.com/v1"

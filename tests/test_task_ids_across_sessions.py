@@ -1,4 +1,4 @@
-"""MCP status polling across an app reconnect (public #1039).
+"""MCP status polling across an app reconnect or a brain restart (public #1039, #1159).
 
 `freefall_run_task` returns a task id and the caller polls
 `freefall_task_status` with it. Task ids used to start again at 1 in every app
@@ -7,21 +7,33 @@ of the new session, even one with the same title. Ids are now unique for the
 life of the brain (one counter in the Hub shared by every session), and an id
 from an earlier session is an unknown task, never another one.
 
-Offline, after the reporter's check: one Hub, real WebSocket sessions one
+A restart used to start the counter again at 1, so an agent that slept through
+the whole restart could poll its old id and get a newer task's `done`. The
+brain now keeps its counter in a small owner-only file (only the last id, no
+task text) and keeps counting after a restart. On the first launch after an
+upgrade there is no file yet, so the counter starts in a random high block and
+ids from a build that counted from 1 stay unknown. A counter write that fails
+(a reader holding the file on Windows) aborts the add before any task row
+changes.
+
+Offline, after the reporters' checks: one Hub, real WebSocket sessions one
 after the other, the MCP control path (Hub.control, what the MCP bridge
 calls), tasks seeded directly. No capture, input or model.
 """
 
 import asyncio
 import json
+import sys
 from contextlib import asynccontextmanager
+
+import pytest
 
 from test_server import send, until
 from ws_test_server import APP_OWNER_TOKEN, owner_fields, socket_dir, ws_connection
 
 from freefall.config import Config
 from freefall.server import Hub
-from freefall.tasks import TaskStore
+from freefall.tasks import TaskIds, TaskStore
 
 
 class _Writer:
@@ -64,8 +76,12 @@ async def app_session(hub, tmp, name):
     assert s not in hub.sessions
 
 
-def hub():
-    return Hub(Config(provider="fake", decider="fake", stt="fake:search"), owner_token=APP_OWNER_TOKEN)
+def hub(task_ids=None):
+    return Hub(
+        Config(provider="fake", decider="fake", stt="fake:search"),
+        owner_token=APP_OWNER_TOKEN,
+        task_ids=task_ids,
+    )
 
 
 def test_an_id_from_before_a_reconnect_never_answers_for_a_newer_task():
@@ -109,6 +125,106 @@ def test_ids_keep_counting_across_many_reconnects():
     asyncio.run(run())
 
 
+def test_ids_keep_counting_across_a_brain_restart(tmp_path):
+    async def run():
+        counter = tmp_path / "task-ids-8765"
+        first = hub(TaskIds(counter))
+        with socket_dir() as tmp:
+            async with app_session(first, tmp, "a") as (_, a):
+                old = a.tasks.add("Open the report", activate=True)
+                a.stopped.add(old.id)
+                assert (await control(first, op="task_status", id=old.id))["value"]["state"] == "stopped"
+        # The brain process exits (its sessions and in-memory tasks go away)
+        # and starts again on the same data folder.
+        second = hub(TaskIds(counter))
+        with socket_dir() as tmp:
+            async with app_session(second, tmp, "b") as (_, b):
+                new = b.tasks.add("Open the report", activate=True)
+                assert new.id > old.id
+                b.tasks.done(new.id)
+                assert await control(second, op="task_status", id=old.id) == {
+                    "error": "unknown task: not started in this app session"
+                }
+                status = await control(second, op="task_status", id=new.id)
+                assert status["value"]["state"] == "done" and status["value"]["task_id"] == new.id
+
+    asyncio.run(run())
+
+
+def test_ids_keep_counting_across_many_restarts(tmp_path):
+    counter = tmp_path / "task-ids-8765"
+    seen = []
+    for _ in range(4):  # a new brain process each time
+        ids = TaskIds(counter)
+        seen += [ids(), ids()]
+    assert seen == list(range(1, 9))
+
+
+def test_a_new_file_starts_high_and_saved_ids_win_afterwards(tmp_path):
+    counter = tmp_path / "task-ids-8765"
+    # A build without the counter file issued ids from 1; the first launch
+    # after an upgrade starts high, so those ids cannot name a new task.
+    ids = TaskIds(counter, first=10_000_000_000)
+    assert ids() == 10_000_000_000
+    # Later processes read the file; a different `first` is ignored.
+    assert TaskIds(counter, first=1)() == 10_000_000_001
+
+
+def test_the_first_launch_after_an_upgrade_does_not_reuse_an_old_id(tmp_path):
+    async def run():
+        # The old build issued id 1 and never wrote a counter file.
+        h = hub(TaskIds(tmp_path / "task-ids-8765", first=10_000_000_000))
+        with socket_dir() as tmp:
+            async with app_session(h, tmp, "after-upgrade") as (_, s):
+                new = s.tasks.add("Open the report", activate=True)
+                assert new.id != 1
+                assert await control(h, op="task_status", id=1) == {
+                    "error": "unknown task: not started in this app session"
+                }
+
+    asyncio.run(run())
+
+
+def test_a_failed_id_leaves_the_active_task_and_database_unchanged():
+    store = TaskStore()
+    first = store.add("A", activate=True)
+
+    def locked():
+        raise PermissionError("the counter file is open elsewhere")
+
+    store.next_id = locked
+    with pytest.raises(PermissionError):
+        store.add("B", activate=True)
+    assert store.active() == first
+    assert not store.db.in_transaction
+    store.note("still attached")
+    assert store.notes(first.id) == ["still attached"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
+def test_the_counter_file_is_owner_only_and_holds_only_the_last_id(tmp_path):
+    folder = tmp_path / "data"
+    path = folder / "task-ids-8765"
+    ids = TaskIds(path)
+    assert ids() == 1
+    assert ids() == 2
+    assert path.read_text(encoding="utf-8") == "2", "a number, never task text"
+    assert folder.stat().st_mode & 0o777 == 0o700
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_a_broken_counter_file_is_refused_instead_of_reusing_ids(tmp_path):
+    path = tmp_path / "task-ids-8765"
+    path.write_text("one", encoding="utf-8")
+    with pytest.raises(ValueError, match="task id counter is unreadable"):
+        TaskIds(path)
+
+
+def test_the_first_id_is_always_positive(tmp_path):
+    with pytest.raises(ValueError, match="positive"):
+        TaskIds(tmp_path / "task-ids-8765", first=0)
+
+
 def test_two_connected_apps_are_still_refused():
     async def run():
         h = hub()
@@ -136,3 +252,18 @@ def test_a_store_without_the_brain_counter_still_counts_from_one(tmp_path):
     shared = TaskStore(next_id=lambda: next(ids))
     assert [shared.add("a").id, shared.add("b").id] == [41, 42]
     assert shared.get(41).title == "a" and shared.get(1) is None
+
+
+def test_counters_for_different_ports_do_not_share_ids(tmp_path):
+    # One brain process owns its own control port and its own counter file
+    # (`task-ids-<port>` beside the socket). Another brain on another port,
+    # or the CLI's task store, never advances or reuses these ids.
+    older = TaskIds(tmp_path / "a" / "task-ids-8765")
+    newer = TaskIds(tmp_path / "b" / "task-ids-8766")
+    assert [older(), newer(), older(), newer(), older()] == [1, 1, 2, 2, 3]
+    assert (tmp_path / "a" / "task-ids-8765").read_text(encoding="utf-8") == "3"
+    assert (tmp_path / "b" / "task-ids-8766").read_text(encoding="utf-8") == "2"
+    other = TaskStore(tmp_path / "other" / "tasks.sqlite")
+    assert other.add("elsewhere").id == 1
+    other.close()
+    assert TaskIds(tmp_path / "a" / "task-ids-8765")() == 4
