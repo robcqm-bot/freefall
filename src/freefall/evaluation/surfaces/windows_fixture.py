@@ -328,8 +328,9 @@ class WindowsFixtureSurface:
             if proc is not None and proc.returncode is None:
                 proc.terminate()
                 try:
-                    await asyncio.wait_for(proc.wait(), 5)
-                except asyncio.TimeoutError:
+                    async with asyncio.timeout(5):
+                        await proc.wait()
+                except TimeoutError:
                     proc.kill()
 
     def _stderr_tail(self, path: Path, limit: int = 400) -> str:

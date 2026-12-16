@@ -6,8 +6,8 @@ Este fork parte de [Freefall](https://github.com/walidboulanouar/freefall) (MIT)
 
 ## Base de este corte
 
-- `main` integra el `main` anterior de este fork (**Freefall v0.1.0**, commit `7709dd5`) con el trabajo de SelfForge, Faro y las mejoras de portabilidad/verificación en Windows.
-- El repositorio original ya avanzó a **v0.2.0 / main** después de v0.1.0; esa actualización **no está integrada todavía** en este fork. Ver el [repo original](https://github.com/walidboulanouar/freefall).
+- `main` integra el `main` del fork del corte anterior —**Freefall v0.1.0**, commit `7709dd5`— con el trabajo de SelfForge, Faro y las mejoras de portabilidad/verificación en Windows.
+- La base se actualizó a **Freefall v0.2.0 / main**, commit upstream `9f629e4`, mediante el sprint de integración I1. Ver el [repo original](https://github.com/walidboulanouar/freefall).
 - Todo lo añadido es local u opt-in. No se añadieron servicios externos, telemetría ni claves nuevas para las funciones descritas.
 
 ## SelfForge v0 — evaluación, experiencia y habilidades locales
@@ -28,7 +28,7 @@ Documentación: [docs/learning.md](docs/learning.md).
 
 - **Comandos instantáneos multilingües (F1):** libro de frases empaquetado con **64 códigos base** y **247 frases**; scroll arriba/abajo en esos idiomas y, en español, pestaña siguiente/anterior y zoom. El inglés siempre se evalúa primero; la coincidencia es exacta, sin fuzzy matching, sin modelo, sin red y sin claves. Respeta `stt_language` y sigue pasando por el safety gate y el modo de la sesión. Documentado en [docs/commands.md](docs/commands.md).
 - **Guardián de objetivo por coordenadas (F2):** si hay un frame más nuevo, compara siempre el objetivo contra el frame actual, con un parche de hasta 240×108 px, tolerancia a ruido JPEG/caret, comprobación de ambos extremos de `drag`, display/tamaño/escala y la ruta local del MCP. Un fallo de decodificación no se trata como igual. No pide frames adicionales ni añade espera por comando. La garantía y sus límites están en la sección **Safety** de [README.md](README.md).
-- **Estado:** F1/F2 están implementados y cubiertos por pruebas en este corte; quedan pendientes de revisión del propietario/cierre formal (frases en español y política de la ventana de 1,5 s) y de integrar la evolución posterior del upstream.
+- **Estado:** F1/F2 están implementados y cubiertos por pruebas, ya sobre la base upstream `9f629e4`; siguen pendientes la revisión del propietario y el cierre formal (frases en español y política del guardián frente a #324).
 
 Las frases aportadas de Opensky están atribuidas en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -38,7 +38,7 @@ Parte del trabajo previo se dedicó a que la suite y los comandos se comporten i
 
 ## Verificación de este corte
 
-- Suite Python completa del árbol integrado: **1968 passed, 63 skipped, 0 failed**.
+- Suite Python completa del árbol integrado: **4637 passed, 83 skipped, 0 failed**.
 - `ruff check src tests`: limpio.
 - Las pruebas Rust/Swift y de protocolo requieren su toolchain/plataforma y se ejecutan en CI o en la máquina correspondiente; la verificación local de este corte fue la suite Python y `ruff check`.
 
