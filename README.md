@@ -1,4 +1,4 @@
-> **Fork additions (robcqm-bot):** SelfForge v0 (local evaluation, experience and skills) and Faro v0 (localized instant commands and target-freshness guarding). See [README.robcqm.md](README.robcqm.md) for a summary in Spanish. The original Freefall README follows.
+> **Fork additions (robcqm-bot):** SelfForge v0 (local evaluation, experience and skills), Faro v0 (localized instant commands, target-freshness guarding and a voice-latency harness), local TTS/voice clients, client/packaging fixes and selected provider/benchmark PRs. See [README.robcqm.md](README.robcqm.md) for a summary in Spanish. The original Freefall README follows.
 
 <h1 align="center">
   <picture>

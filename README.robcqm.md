@@ -7,7 +7,7 @@ Este fork parte de [Freefall](https://github.com/walidboulanouar/freefall) (MIT)
 ## Base de este corte
 
 - `main` integra el `main` del fork del corte anterior —**Freefall v0.1.0**, commit `7709dd5`— con el trabajo de SelfForge, Faro y las mejoras de portabilidad/verificación en Windows.
-- La base se actualizó a **Freefall v0.2.0 / main**, commit upstream `9f629e4`, mediante el sprint de integración I1. Ver el [repo original](https://github.com/walidboulanouar/freefall).
+- La base se actualizó a **Freefall v0.2.0 / main**, commit upstream `9f629e4`, en I1, y se integraron los PRs seleccionados en I2–I6: TTS local de clientes (#1174), entrada de audio core/Linux (#558/#559), guardián con geometría (#324), correcciones de clientes/empaquetado (#322/#331/#935/#381/#455/#1066) y producto/MCP/benchmarks (#1178/#448/#1244/#830/#902). Ver el [repo original](https://github.com/walidboulanouar/freefall).
 - Todo lo añadido es local u opt-in. No se añadieron servicios externos, telemetría ni claves nuevas para las funciones descritas.
 
 ## SelfForge v0 — evaluación, experiencia y habilidades locales
@@ -24,13 +24,27 @@ Añade una capa de aprendizaje y evaluación local, apagada por defecto y sin ma
 
 Documentación: [docs/learning.md](docs/learning.md).
 
-## Faro v0 — comandos locales y guardián de objetivos
+## Faro v0 — comandos locales, guardián y medición
 
 - **Comandos instantáneos multilingües (F1):** libro de frases empaquetado con **64 códigos base** y **247 frases**; scroll arriba/abajo en esos idiomas y, en español, pestaña siguiente/anterior y zoom. El inglés siempre se evalúa primero; la coincidencia es exacta, sin fuzzy matching, sin modelo, sin red y sin claves. Respeta `stt_language` y sigue pasando por el safety gate y el modo de la sesión. Documentado en [docs/commands.md](docs/commands.md).
-- **Guardián de objetivo por coordenadas (F2):** si hay un frame más nuevo, compara siempre el objetivo contra el frame actual, con un parche de hasta 240×108 px, tolerancia a ruido JPEG/caret, comprobación de ambos extremos de `drag`, display/tamaño/escala y la ruta local del MCP. Un fallo de decodificación no se trata como igual. No pide frames adicionales ni añade espera por comando. La garantía y sus límites están en la sección **Safety** de [README.md](README.md).
-- **Estado:** F1/F2 están implementados y cubiertos por pruebas, ya sobre la base upstream `9f629e4`; siguen pendientes la revisión del propietario y el cierre formal (frases en español y política del guardián frente a #324).
+- **Guardián de objetivo por coordenadas (F2 + #324):** si hay un frame más nuevo, compara siempre el objetivo contra el frame actual, con un parche de hasta 240×108 px, tolerancia a ruido JPEG/caret, comprobación de ambos extremos de `drag`, display/tamaño/escala/región y la ruta local del MCP. La política conserva la ausencia de ventana de gracia de 1,5 s para cambios de píxeles y añade la geometría de #324; `inspect` sigue exento (`READS_ITS_FRAME`). Un fallo de decodificación no se trata como igual. No pide frames adicionales ni añade espera por comando. La garantía y sus límites están en la sección **Safety** de [README.md](README.md).
+- **Arnés de medición voz → primer cambio (F3/I7a):** `freefall bench voice --simulated` con instrumentación inerte (T0, `stt_ms`, `T_dispatch`, `T_first_change`), WAV sintético, fixture de bandas y resumen JSONL. Está probado con dobles; la corrida real con Whisper local/escritorio no se ejecutó en este host y no hay cifras publicadas. Ver [docs/benchmarks/voice-scroll.md](docs/benchmarks/voice-scroll.md).
+- **Estado:** F1/F2 están implementados y cubiertos por pruebas sobre la base upstream `9f629e4`; la política de D3 quedó registrada en el sprint I4. El cierre formal de Faro sigue sujeto a la revisión del propietario y a las mediciones reales pendientes.
 
 Las frases aportadas de Opensky están atribuidas en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Clientes, voz y empaquetado (I2/I3/I5)
+
+- **TTS local de clientes (#1174):** apagado por defecto; `--tts system` habla los `say` con SAPI en Windows y speech-dispatcher/espeak-ng en Linux, con cola ordenada, parada en nueva petición/Stop/Esc, toma de control y desconexión. Sin nube ni nuevos crates. La voz de salida también se activa con peticiones `--voice`.
+- **Entrada de audio (#558/#559):** costura `Mic`/`Recorder` en el core, `--voice` en los clientes, captura Linux con `pw-record`/`parecord`, PCM16 24 kHz en tramas de 40 ms, límite de 120 s y cierre del micrófono en todas las salidas. El protocolo admite `pointer` opcional en `input.audio.end`; la captura Windows (WASAPI) sigue siendo un hueco declarado.
+- **Correcciones de clientes y empaquetado (#322/#331/#935/#381/#455/#1066):** scroll en líneas de rueda y límite Windows, retención de frames para turnos lentos, captura Windows actualizada y correcciones del MSI/launcher. No se firmó ni publicó ningún instalador.
+
+## Producto, MCP y benchmarks (I6)
+
+- **MCP (#1178):** IDs de tarea persistentes por puerto a través de reinicios del cerebro.
+- **Proveedores (#448):** cabeceras custom por proveedor `openai-compatible`, con validación y rechazo de cabeceras de credenciales.
+- **Endpoint propio (#1244):** configuración en onboarding/Settings de la app Swift. La verificación de UI requiere macOS/Swift.
+- **Benchmarks (#830/#902):** `scripts/bench_click.py` y `scripts/bench_export.py`; son controles de primer clic/exportación, no una medición de voz → primer cambio.
 
 ## Portabilidad y verificación en Windows
 
@@ -38,9 +52,18 @@ Parte del trabajo previo se dedicó a que la suite y los comandos se comporten i
 
 ## Verificación de este corte
 
-- Suite Python completa del árbol integrado: **4637 passed, 83 skipped, 0 failed**.
-- `ruff check src tests`: limpio.
-- Las pruebas Rust/Swift y de protocolo requieren su toolchain/plataforma y se ejecutan en CI o en la máquina correspondiente; la verificación local de este corte fue la suite Python y `ruff check`.
+- Suite Python completa en Windows: **4912 passed, 84 skipped, 0 failed**.
+- `ruff check src tests` y `ruff format --check` (contenido LF): limpios.
+- Rust 1.98.1 local: pruebas del workspace, `clippy --workspace --all-targets -- -D warnings` y `cargo fmt --check` verdes.
+- CI del fork: se ejecuta en el push final; validará Ubuntu, macOS, Rust multiplataforma, Swift y empaquetado. Las pruebas Swift/UI y de audio real Linux/Windows siguen requiriendo la plataforma/hardware correspondiente.
+
+## Límites y pendientes conocidos
+
+- No se ejecutó evidencia auditiva real de TTS (M3) ni de captura Linux con micrófono (M4); no se sustituyeron por fakes.
+- El MSI no se construyó localmente (faltan .NET SDK/WiX/Python 3.13 en el host); la captura Windows real requiere `FREEFALL_WINDOWS_E2E=1` en un escritorio/CI Windows.
+- La medición real F3/M7 con Whisper local/escritorio no se ejecutó; el arnés determinista `bench voice --simulated` sí.
+- SelfForge mantiene abiertos SF3/SF10 por falta de una clave/proveedor real; no se cerraron con `fake:`.
+- Faro F3/F4–F8 y las decisiones D de los diferidos (MCP tools, undo, evidencia, apps de escritorio, localización, ASR/TTS extendidos) requieren revisión del propietario.
 
 ## Licencia y atribución
 
