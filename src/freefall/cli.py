@@ -1223,6 +1223,14 @@ def cmd_bench(args) -> int:
             return asyncio.run(bench_live(args, cfg))
         except KeyboardInterrupt:
             return 130
+    if args.target == "voice":
+        from .bench_voice import bench_voice
+
+        cfg = _config_from_args(args)
+        try:
+            return bench_voice(args, cfg)
+        except KeyboardInterrupt:
+            return 130
     from .capture.backends import make_backend
     from .capture.displays import pick_display
     from .capture.gate import encode_jpeg
@@ -1373,9 +1381,12 @@ def build_parser() -> argparse.ArgumentParser:
     rp.add_argument("run", nargs="?", default="runs", help="run file or runs/ directory (latest)")
     rp.set_defaults(func=cmd_replay)
 
-    b = sub.add_parser("bench", help="measure capture and provider latency, or Live mode vs the planner (bench live)")
+    b = sub.add_parser(
+        "bench",
+        help="measure capture and provider latency, Live mode vs the planner (bench live), or voice to first change (bench voice)",
+    )
     common(b)
-    b.add_argument("target", nargs="?", default="capture", choices=["capture", "live"])
+    b.add_argument("target", nargs="?", default="capture", choices=["capture", "live", "voice"])
     b.add_argument("-n", type=int, default=10)
     b.add_argument("--provider", help="also ping this provider")
     b.add_argument("--provider-n", type=int, default=3)
@@ -1395,11 +1406,23 @@ def build_parser() -> argparse.ArgumentParser:
     lb.add_argument("--stt", help="speech-to-text for the planner path")
     lb.add_argument("--freefall", help="path to the native client (default app/build/freefall-client)")
     lb.add_argument("--fixture", help="path to FixtureApp.app (default app/build/FixtureApp.app)")
-    lb.add_argument("--wav", help="request WAV (16-bit mono); default: generated with `say`")
+    lb.add_argument(
+        "--wav",
+        help="request WAV (16-bit mono); bench live defaults to `say`, bench voice --simulated to a local synthetic WAV",
+    )
     lb.add_argument("--timeout", type=float, default=40.0, help="seconds per run")
     lb.add_argument("--pause", type=float, default=2.0, help="seconds between runs")
     lb.add_argument("--out-dir", help="logs and results.json (default: a temp dir)")
     lb.add_argument("--json", help="also copy results.json here")
+    vb = b.add_argument_group("bench voice (voice -> first visible change after a local scroll; Faro F3)")
+    vb.add_argument("--trials", type=int, default=20, help="measured trials, warm-ups excluded (at least 1)")
+    vb.add_argument("--warmup", type=int, default=1, help="warm-up trials excluded from the summary")
+    vb.add_argument("--out", help="directory for voice.jsonl and summary.json (default: a temp dir)")
+    vb.add_argument(
+        "--simulated",
+        action="store_true",
+        help="deterministic harness self-check: synthetic fixture, synthetic WAV and fake STT; never a measurement",
+    )
     b.set_defaults(func=cmd_bench)
     serve = sub.add_parser("serve", help="listen for v1 app sessions")
     serve.add_argument("--host", default="127.0.0.1")
