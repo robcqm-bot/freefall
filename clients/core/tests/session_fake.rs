@@ -1201,7 +1201,6 @@ fn speech_is_opt_in_and_off_by_default() {
     assert!(args(&["--tts", "cloud"]).is_err());
 }
 
-
 #[test]
 fn audio_chunks_have_their_own_sequence_and_end_with_input_audio_end() {
     let (mut c, mut brain, _h) = session(Mode::DryRun, false);
