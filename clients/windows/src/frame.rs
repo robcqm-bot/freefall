@@ -15,9 +15,9 @@ pub struct Bgra {
 /// frames over 16 MP, and models see less detail than this anyway).
 pub const MAX_WIDTH: u32 = 1920;
 
-/// Whether a captured frame's content size has pixels to read. Windows
-/// A frame's content (`[width, height]`) holds pixels. A minimized window
-/// can send a frame that has none; the last frame with pixels stands.
+/// Whether a captured frame's content (`[width, height]`) has pixels to read.
+/// A minimized window can send a frame that has none; the last frame with
+/// pixels stands.
 pub fn has_pixels(content: [i32; 2]) -> bool {
     content[0] > 0 && content[1] > 0
 }
