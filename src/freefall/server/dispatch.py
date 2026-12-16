@@ -94,6 +94,12 @@ def stale(cmd, frame, latest, now):
     policy (this is not a fresh-screen guarantee). Element references are skipped
     because the client re-reads the element before acting.
 
+    Capture geometry is checked before anything else and has no grace period:
+    a width/height change, or a different display, scale or region, means the
+    client would map the same coordinates onto a different part of the desktop,
+    even when the JPEG is identical (a moved window). Metadata missing on an
+    older client reads as None on both frames and is not a change.
+
     Each target gets a context patch (up to 240x108) around it; drag endpoints
     (and any other x2/y2 target) are checked too. A pixel counts as changed when
     the sum of its RGB differences exceeds 84, and the patch counts as changed
@@ -112,12 +118,11 @@ def stale(cmd, frame, latest, now):
     point = target(cmd, frame)
     if not point or latest is frame or latest.seq <= frame.seq:
         return False
-    if (frame.width, frame.height, frame.meta.get("display"), frame.meta.get("scale")) != (
-        latest.width,
-        latest.height,
-        latest.meta.get("display"),
-        latest.meta.get("scale"),
-    ):
+    # Clients map coordinates using the original frame. Even an identical
+    # JPEG can now cover a different part of the desktop after a window moves.
+    if (frame.width, frame.height) != (latest.width, latest.height):
+        return True
+    if any(frame.meta.get(k) != latest.meta.get(k) for k in ("display", "scale", "region")):
         return True
     if frame.jpeg == latest.jpeg:
         return False
@@ -349,8 +354,17 @@ class WireSink(Executor):
             if cmd.verb == "scroll" and res.error is None:
                 s.last_scroll = (s.clock.now(), cmd.args["dx"], cmd.args["dy"])
             return res
+        latest = s.ring.newest()
+        # `inspect` posts no input and reads its own frame, so it neither waits
+        # for a newer frame's metadata nor can be denied by it (READS_ITS_FRAME).
+        if cmd.verb in COORD_VERBS and cmd.verb not in READS_ITS_FRAME and latest is not frame:
+            # Do not compare a partial mapping with a complete one. Older
+            # clients may send only JPEGs, with no metadata for either frame.
+            if frame.meta.get("meta_received") != latest.meta.get("meta_received"):
+                if not await s.wait_for_frame_meta(frame, latest) or s.ring.newest() is not latest:
+                    return ExecResult(cmd, error="stale_target")
         s.validate_mode(s.mode)
-        if stale(cmd, frame, s.ring.newest(), s.clock.now()):
+        if stale(cmd, frame, latest, s.clock.now()):
             return ExecResult(cmd, error="stale_target")
         if cmd.verb == "inspect":
             await s.emit("ink.draw", shape="rect", params=cmd.args, color="#4285ff", ttl_ms=1200)
@@ -697,8 +711,9 @@ class SessionBrain(Brain):
         await self.report_updates()
         return result
 
-    async def raw(self, lines):
-        frame = self.ring.newest()
+    async def raw(self, lines, *, frame=None):
+        if frame is None:
+            frame = self.ring.newest()
         if not frame or not lines:
             raise ValueError("need a frame and at least one command")
         table = self.elements.for_frame(frame.width, frame.height) if self.elements else None
