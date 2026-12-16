@@ -25,6 +25,7 @@ pub mod brain;
 pub mod frame;
 pub mod hooks;
 pub mod keys;
+mod speech;
 pub mod uia;
 pub mod winlist;
 
@@ -72,7 +73,7 @@ pub fn main() -> i32 {
         // --fake never starts a brain: it is the Start menu entry's check
         // for one that already answers.
         let backends = fakes::backends(a.private.as_ref().map(|_| FAKE_TARGET)).0;
-        runner::run_with_output(CLIENT_NAME, &a, backends, RunHooks::fake(), print).map_err(explain)
+        runner::run_with_speech(CLIENT_NAME, &a, backends, RunHooks::fake(), speech::system, print).map_err(explain)
     } else {
         run_real(&a, print)
     };
@@ -123,7 +124,7 @@ fn real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
         // The session owns the monitor; the hooks come off when it ends.
         user_events: Box::new(move || monitor.drain()),
     };
-    runner::run_with_output(CLIENT_NAME, a, backends, hooks, output)
+    runner::run_with_speech(CLIENT_NAME, a, backends, hooks, speech::system, output)
 }
 
 #[cfg(not(windows))]
