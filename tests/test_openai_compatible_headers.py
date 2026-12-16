@@ -143,3 +143,18 @@ def test_case_insensitive_header_override_replaces_cleanly(tmp_path):
     conf.write_text('[headers.openai-compatible]\nX-Mode = "a"\n', encoding="utf-8")
     cfg = load_config(conf, overrides={"headers": {"openai-compatible": {"x-mode": "b"}}})
     assert cfg.extra_headers("openai-compatible") == {"x-mode": "b"}
+
+
+def test_headers_load_alongside_selforge_settings(tmp_path):
+    # The fork's learning switches are top-level keys in the same user config
+    # that carries [headers.<vendor>]; adding the table must not shadow them.
+    conf = tmp_path / "config.toml"
+    conf.write_text(
+        "experience_enabled = true\nskills_enabled = false\n"
+        '[headers.openai-compatible]\nX-Gateway = "acme"\n',
+        encoding="utf-8",
+    )
+    cfg = load_config(conf)
+    assert cfg.experience_enabled is True
+    assert cfg.skills_enabled is False
+    assert cfg.extra_headers("openai-compatible") == {"X-Gateway": "acme"}

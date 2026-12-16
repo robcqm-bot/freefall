@@ -76,6 +76,22 @@ def test_click_summaries_do_not_copy_provider_or_case_names():
     assert "private" not in json.dumps(result) and result["summary"]["failed"] == 1
 
 
+def test_bench_click_smoke_report_exports_cleanly(capsys):
+    # The click benchmark (#830) writes click-v1 reports; the exporter (#902)
+    # accepts them: counts and timing survive, names and prose do not.
+    from scripts import bench_click
+
+    assert bench_click.main(["--provider", "fake:scripted"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    clean = bench.summary(report)["summary"]
+    assert clean["format"] == "click"
+    assert (clean["attempted"], clean["passed"], clean["failed"]) == (12, 12, 0)
+    assert clean["timed_successes"] == 8 and clean["median_ms"] is not None
+    assert "fake:scripted" not in json.dumps(clean)
+    with pytest.raises(ValueError):
+        bench.summary(report, fixture_ids=True)
+
+
 @pytest.mark.parametrize("field,value", [("action_ms", float("nan")), ("ok", "yes"), ("run", 2), ("unknown", 42)])
 def test_invalid_rows_are_not_shared(field, value):
     d = sample()

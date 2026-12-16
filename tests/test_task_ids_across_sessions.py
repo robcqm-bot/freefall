@@ -252,3 +252,18 @@ def test_a_store_without_the_brain_counter_still_counts_from_one(tmp_path):
     shared = TaskStore(next_id=lambda: next(ids))
     assert [shared.add("a").id, shared.add("b").id] == [41, 42]
     assert shared.get(41).title == "a" and shared.get(1) is None
+
+
+def test_counters_for_different_ports_do_not_share_ids(tmp_path):
+    # One brain process owns its own control port and its own counter file
+    # (`task-ids-<port>` beside the socket). Another brain on another port,
+    # or the CLI's task store, never advances or reuses these ids.
+    older = TaskIds(tmp_path / "a" / "task-ids-8765")
+    newer = TaskIds(tmp_path / "b" / "task-ids-8766")
+    assert [older(), newer(), older(), newer(), older()] == [1, 1, 2, 2, 3]
+    assert (tmp_path / "a" / "task-ids-8765").read_text(encoding="utf-8") == "3"
+    assert (tmp_path / "b" / "task-ids-8766").read_text(encoding="utf-8") == "2"
+    other = TaskStore(tmp_path / "other" / "tasks.sqlite")
+    assert other.add("elsewhere").id == 1
+    other.close()
+    assert TaskIds(tmp_path / "a" / "task-ids-8765")() == 4
