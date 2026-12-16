@@ -45,6 +45,9 @@ user ends it, the source ends or it reaches the brain's 120 s limit; Esc
 twice drops it (no `input.audio.end`) and stops everything. The Windows
 client has no capture yet, so `--voice` says so there.
 
+The activation model, limits, the optional `input.audio.end` pointer and
+the Windows gap are described in [docs/voice-input.md](../docs/voice-input.md).
+
 ## Linux client
 
 ```

@@ -237,11 +237,13 @@ impl<T: Transport> Client<T> {
 
     /// The recording is over: the brain transcribes what it got and starts a
     /// task from it. Not sent after Esc twice (the recording is dropped).
+    /// The Rust clients do not track the OS pointer (they never send
+    /// `client.state`), so the optional `pointer` is left out: `{}`.
     pub fn end_audio(&mut self) -> Result<bool, String> {
         if self.stopped {
             return Ok(false);
         }
-        self.send(ev::INPUT_AUDIO_END, &json!({}))?;
+        self.send(ev::INPUT_AUDIO_END, &InputAudioEnd { pointer: None })?;
         Ok(true)
     }
 

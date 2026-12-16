@@ -380,6 +380,16 @@ public struct InputTextAppend: Codable, Equatable, Sendable {
     }
 }
 
+/// Push-to-talk released: the brain transcribes the recording. `pointer` is
+/// where the user was pointing when the talk keys were released (a spoken
+/// instant command lands there); absent when the client does not know it.
+public struct InputAudioEnd: Codable, Equatable, Sendable {
+    public var pointer: ClientState.Point?
+    public init(pointer: ClientState.Point? = nil) {
+        self.pointer = pointer
+    }
+}
+
 /// The user (or the client) changed the model's drawings: cleared, dismissed,
 /// moved with a window, paused or resumed. One feedback line for the planner.
 public struct DrawEvent: Codable, Equatable, Sendable {

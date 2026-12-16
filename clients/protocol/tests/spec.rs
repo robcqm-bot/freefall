@@ -165,6 +165,7 @@ fn client_payloads_round_trip_with_every_field() {
     check::<Display>(&s, "Display");
     check::<InputTextAppend>(&s, "InputTextAppend");
     check::<Empty>(&s, "Empty");
+    check::<InputAudioEnd>(&s, "InputAudioEnd");
     check::<CommandResults>(&s, "CommandResults");
     check::<CommandResult>(&s, "CommandResult");
     check::<InputNack>(&s, "InputNack");
@@ -205,6 +206,18 @@ fn unknown_fields_and_wrong_directions_are_refused() {
     assert!(ClientEvent::decode("say", json!({"text": "hi"})).is_err());
     assert!(ClientEvent::decode("no.such.event", json!({})).is_err());
     assert!(ClientEvent::decode("live.stop", json!({"x": 1})).is_err());
+    assert!(ClientEvent::decode("input.audio.end", json!({"extra": 1})).is_err());
+    assert!(ClientEvent::decode("input.audio.end", json!({"pointer": {"x": 1, "y": 2, "z": 3}})).is_err());
+    assert_eq!(
+        ClientEvent::decode("input.audio.end", json!({})).unwrap(),
+        ClientEvent::InputAudioEnd(InputAudioEnd { pointer: None })
+    );
+    assert_eq!(
+        ClientEvent::decode("input.audio.end", json!({"pointer": {"x": 600, "y": 400}})).unwrap(),
+        ClientEvent::InputAudioEnd(InputAudioEnd {
+            pointer: Some(Point { x: 600.0, y: 400.0 })
+        })
+    );
     let task = ClientEvent::decode("task.finish", json!({"task_id": "7"})).unwrap();
     assert_eq!(
         task,

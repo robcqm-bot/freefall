@@ -114,6 +114,26 @@ def test_bad_frames_are_rejected():
     assert errors({"type": "unknown.event", "data": {}})
 
 
+def test_input_audio_end_takes_an_optional_pointer_and_stays_v1():
+    # The app already sent the pointer while the schema said Empty; the Rust
+    # clients send {} (they do not track the OS pointer) and older clients
+    # send {}. Both stay valid v1.
+    assert "input.audio.end" not in DEFS["Empty"]["x-events"]
+    assert "input.audio.end" in DEFS["InputAudioEnd"]["x-events"]
+    for data in ({}, {"pointer": {"x": 600, "y": 400}}):
+        assert not errors(envelope("input.audio.end", data)), (data, errors(envelope("input.audio.end", data)))
+    # One pointer shape shared with client.state.pointer.
+    assert DEFS["InputAudioEnd"]["properties"]["pointer"] == {"$ref": "#/$defs/Pointer"}
+    assert DEFS["ClientState"]["properties"]["pointer"] == {"$ref": "#/$defs/Pointer"}
+    assert DEFS["Pointer"]["required"] == ["x", "y"]
+    assert DEFS["Pointer"]["additionalProperties"] is False
+    # Unknown fields, a missing coordinate and a non-number are refused.
+    assert errors(envelope("input.audio.end", {"extra": True}))
+    assert errors(envelope("input.audio.end", {"pointer": {"x": 1}}))
+    assert errors(envelope("input.audio.end", {"pointer": {"x": "left", "y": 2}}))
+    assert errors(envelope("input.audio.end", {"pointer": {"x": 1, "y": 2, "z": 3}}))
+
+
 def test_media_header_and_modes_match_the_brain():
     media = SPEC["x-media"]
     assert media["header_struct"] == HEADER.format

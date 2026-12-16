@@ -167,6 +167,14 @@ fn client_payloads_fit_the_spec() {
             drive_consent: Some(false),
         },
     );
+    keys_fit(&s, "InputAudioEnd", &InputAudioEnd { pointer: None });
+    keys_fit(
+        &s,
+        "InputAudioEnd",
+        &InputAudioEnd {
+            pointer: Some(Point { x: 600.0, y: 400.0 }),
+        },
+    );
     let me = TargetBinding { pid: 1, start_time: 2 };
     let node = AxNode {
         role: "button".into(),
