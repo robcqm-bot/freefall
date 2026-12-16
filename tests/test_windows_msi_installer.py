@@ -10,9 +10,15 @@ check all of that and remove it (check-msi.ps1). These tests read the files;
 the MSI is built and installed on Windows in CI.
 """
 
+import json
+import os
 import re
+import subprocess
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "clients/windows/packaging"
@@ -210,10 +216,80 @@ def test_the_launcher_starts_the_brain_once_and_runs_tasks_in_dry_run():
     notice = START.index("It does not click or type yet.")
     assert notice < START.index('"%CLIENT%"') and "plans each task and shows what it would do" in START
     assert 'start "Freefall brain" /min "%HERE%freefall-brain.cmd"' in body
-    # A typed task stays text: delayed expansion, quotes dropped, one argument.
+    # A typed task stays text: delayed expansion, quotes dropped, trailing
+    # backslashes doubled so the closing quote is never escaped, one argument.
     assert "setlocal EnableDelayedExpansion" in body and 'set "TASK=!TASK:"=!"' in body
+    assert 'if "!TASK:~-1!"=="\\"' in body and 'set "TRAIL=!TRAIL!\\\\"' in body
     assert '"!CLIENT!" --text "!TASK!"' in body
     assert "--mode" not in body, "the Start menu entry runs in the client's default mode, dry-run"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="cmd.exe is Windows-only")
+def test_the_launcher_preserves_trailing_backslashes_and_skips_blank_tasks(tmp_path):
+    install = tmp_path / "Program Files" / "Freefall"
+    (install / "bin").mkdir(parents=True)
+    # Stub invoked in place of freefall-windows.exe: passes %* to Python so
+    # Windows CommandLineToArgvW parses --text the same way the Rust binary does.
+    stub = install / "bin" / "stub.cmd"
+    stub.write_bytes(
+        (
+            "@echo off\r\n"
+            "setlocal DisableDelayedExpansion\r\n"
+            'if "%~1"=="--fake" exit /b 0\r\n'
+            '"%FREEFALL_TEST_PY%" -c "import json, os, pathlib, sys; '
+            "pathlib.Path(os.environ['FREEFALL_TEST_OUT']).write_text("
+            "json.dumps(sys.argv[1:]), encoding='utf-8')\" %*\r\n"
+        ).encode("ascii")
+    )
+    # Stage with CRLF line ends as build-msi.ps1 does; only swap the client
+    # binary for the stub (call for the --fake check; the task run transfers
+    # control and exits after one prompt).
+    patched = START.replace(r"bin\freefall-windows.exe", r"bin\stub.cmd").replace(
+        '"%CLIENT%" --fake', 'call "%CLIENT%" --fake'
+    )
+    launcher = install / "freefall.cmd"
+    launcher.write_bytes(patched.replace("\r\n", "\n").replace("\n", "\r\n").encode("ascii"))
+
+    out_file = tmp_path / "out.json"
+    inp_file = tmp_path / "in.txt"
+    env = os.environ.copy()
+    env["FREEFALL_TEST_PY"] = sys.executable
+    env["FREEFALL_TEST_OUT"] = str(out_file)
+
+    cases = [
+        (r"open C:" + "\\", r"open C:" + "\\"),
+        (r"open C:\Windows\Temp" + "\\", r"open C:\Windows\Temp" + "\\"),
+        (r'open "C:\Windows\Temp' + '\\"', r"open C:\Windows\Temp" + "\\"),
+        (r"open C:\a" + "\\\\", r"open C:\a" + "\\\\"),
+        (r"open C:\a" + "\\\\\\", r"open C:\a" + "\\\\\\"),
+        ("\\", "\\"),
+        ("\\\\", "\\\\"),
+        ("set a=1 & echo b | findstr ^c <in >out", "set a=1 & echo b | findstr ^c <in >out"),
+        ("Hello! World! 100% %PATH%", "Hello! World! 100% %PATH%"),
+        (r"open (C:\Temp\a)", r"open (C:\Temp\a)"),
+        (r"a&b|c<d>e^f(g)h%PATH%!TEMP!=1*2?3" + "\\", r"a&b|c<d>e^f(g)h%PATH%!TEMP!=1*2?3" + "\\"),
+    ]
+    for typed, expected in cases:
+        out_file.unlink(missing_ok=True)
+        inp_file.write_bytes((typed + "\r\n").encode("ascii"))
+        with inp_file.open("rb") as fh:
+            res = subprocess.run(
+                ["cmd.exe", "/c", str(launcher)], stdin=fh, capture_output=True, text=True, env=env, timeout=10
+            )
+        assert res.returncode == 0 and res.stderr == "", (typed, res.returncode, res.stderr)
+        assert json.loads(out_file.read_text(encoding="utf-8")) == ["--text", expected], typed
+
+    # Quote-only, space-only and empty lines re-prompt without leaking setlocal
+    # nesting (40 lines exceed cmd.exe's 32-level setlocal limit).
+    out_file.unlink(missing_ok=True)
+    reprompts = ['""', '"', "   ", '"  "', ""] * 8 + [r"open C:\Windows\Temp" + "\\"]
+    inp_file.write_bytes(("\r\n".join(reprompts) + "\r\n").encode("ascii"))
+    with inp_file.open("rb") as fh:
+        res = subprocess.run(
+            ["cmd.exe", "/c", str(launcher)], stdin=fh, capture_output=True, text=True, env=env, timeout=10
+        )
+    assert res.returncode == 0 and res.stderr == "", (res.returncode, res.stderr)
+    assert json.loads(out_file.read_text(encoding="utf-8")) == ["--text", r"open C:\Windows\Temp" + "\\"]
 
 
 def test_ci_and_release_install_check_and_remove_the_msi():

@@ -39,9 +39,27 @@ set "TASK="
 set /p "TASK=What should Freefall do? "
 if not defined TASK goto ask
 rem Delayed expansion keeps & | < > ^ in the task as text; quotes are dropped
-rem so the task stays one argument.
+rem so the task stays one argument, and trailing backslashes are doubled so
+rem the closing quote is never escaped.
 setlocal EnableDelayedExpansion
 set "TASK=!TASK:"=!"
+if not defined TASK (
+  endlocal
+  goto ask
+)
+set "CHECK=!TASK: =!"
+if not defined CHECK (
+  endlocal
+  goto ask
+)
+set "TRAIL="
+:trail
+if "!TASK:~-1!"=="\" (
+  set "TASK=!TASK:~0,-1!"
+  set "TRAIL=!TRAIL!\\"
+  if defined TASK goto trail
+)
+set "TASK=!TASK!!TRAIL!"
 "!CLIENT!" --text "!TASK!"
 endlocal
 echo.
