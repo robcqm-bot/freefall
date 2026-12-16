@@ -392,6 +392,7 @@ Run `freefall serve` with the app connected and the MCP server drives the app th
 | `gemini-computer-use:<model>` | Gemini Computer Use, actions converted to commands (preview) |
 | `openrouter:<model id>` | any model on OpenRouter, e.g. `openrouter:anthropic/claude-haiku-5.5` |
 | `deepseek:<model>` | DeepSeek Chat Completions, streamed with thinking off, e.g. `deepseek:deepseek-flash` (`deepseek-v4-pro` cannot read images) |
+| `deepseek-account:<model>` | DeepSeek account OAuth, with no API key: uses the sign-in already saved by DeepSeek Harness on this computer or Freefall's own browser sign-in (`freefall deepseek-account login`). This follows the account OAuth protocol DeepSeek Harness uses, not a public third-party API; see [docs/deepseek-account.md](docs/deepseek-account.md) |
 | `ollama:<model>`, `lmstudio:<model>`, `vllm:<model>`, `openai-compatible:<model>` | local, self-hosted or custom OpenAI-compatible servers (optional custom headers via `[headers.<vendor>]` in `~/.config/freefall/config.toml`) |
 | `chatgpt:` or `chatgpt:<model>` | your ChatGPT plan, no API key: runs the Codex CLI you installed and signed in with (`codex login`), locked down (no shell, apps, web search or MCP servers, read-only, ephemeral) to one tool that returns command lines. In the app: Settings > Models > Use my ChatGPT plan |
 

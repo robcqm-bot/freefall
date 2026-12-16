@@ -1,5 +1,15 @@
 # Third-party notices
 
+## DeepSeek Harness account OAuth protocol
+
+The optional DeepSeek account provider interoperates with the account OAuth
+protocol implemented by DeepSeek Harness in its MIT-licensed
+`@deepseek-ai/dsh-deepseek-account-platform` package
+(<https://www.npmjs.com/package/@deepseek-ai/dsh-deepseek-account-platform>).
+No source code from that package is bundled here; Freefall implements the
+PKCE browser flow and its login/status/logout commands in Python. DeepSeek and
+DeepSeek Harness are not affiliated with this fork.
+
 ## Opensky local-command phrases
 
 The scroll phrases in [`src/freefall/instant_phrases.json`](src/freefall/instant_phrases.json) are copied from the `up` and `down` entries of Opensky's `app/phrases.json` at commit `681c344058454774bbb8d00927e08e4a4d6b3d6c` (https://github.com/saadkamal/opensky). Regional variants were merged under their base language code by Freefall. Spanish tab and zoom phrases were added by Freefall.

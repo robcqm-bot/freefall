@@ -46,6 +46,14 @@ Las frases aportadas de Opensky están atribuidas en [THIRD_PARTY_NOTICES.md](TH
 - **Endpoint propio (#1244):** configuración en onboarding/Settings de la app Swift. La verificación de UI requiere macOS/Swift.
 - **Benchmarks (#830/#902):** `scripts/bench_click.py` y `scripts/bench_export.py`; son controles de primer clic/exportación, no una medición de voz → primer cambio.
 
+## Cuenta DeepSeek vía OAuth (`deepseek-account`)
+
+- **Proveedor nuevo:** `deepseek-account:deepseek-flash` usa la sesión OAuth de la cuenta DeepSeek, no `DEEPSEEK_API_KEY`. Reutiliza de forma perezosa el grant que DeepSeek Harness ya tiene iniciado en la máquina o usa el login de Freefall. Se envía como `x-dsh-auth-token` a Chat Completions, con streaming, `thinking` desactivado y NORM1000; también acepta imágenes (comprobado con `deepseek-flash`).
+- **Login propio:** `freefall deepseek-account login`, `status` y `logout`. Implementa PKCE S256 con callback loopback, `auth_init`/`auth_exchange`/`auth_cancel` y revocación best-effort. En Windows guarda su token cifrado con DPAPI en `%USERPROFILE%\.freefall\deepseek-account.bin`; nunca lo escribe en config, logs ni salida. `login --no-browser` y `--timeout` están disponibles.
+- **Alcance:** el protocolo es el de DeepSeek Harness, no un OAuth público para terceros; puede cambiar. La interfaz Swift de macOS y la selección de modelos en la app no se modificaron. La verificación nativa de este host es Windows; Linux/macOS usan el almacenamiento de archivo 0600 como fallback.
+- **Verificación local:** suite Python completa **4938 passed, 84 skipped**; `doctor --ping` real con `deepseek-account:deepseek-flash` respondió `ok`; el cliente Windows instalado completó una tarea dry-run contra el brain con `provider=deepseek-account:deepseek-flash`. El login nativo completó `auth_init` y el timeout/cancelación reales; el intercambio completo en navegador no se validó con la cuenta y se sigue usando el grant OAuth ya existente de DSH. El MSI de este árbol se construyó localmente (no firmado) y no se instaló para todos los usuarios porque requiere UAC; la instalación de usuario quedó en `%LOCALAPPDATA%\Programs\Freefall` con entrada de Start menu.
+- **Documentación:** [docs/deepseek-account.md](docs/deepseek-account.md).
+
 ## Portabilidad y verificación en Windows
 
 Parte del trabajo previo se dedicó a que la suite y los comandos se comporten igual en Windows y macOS/Linux: pruebas host-neutrales, conservación de teclas en comandos instantáneos, mapeo del pointer al píxel pedido, pruebas de entrada/ventana y correcciones de la suite de cliente. Estos cambios están incluidos en la base de `main`.
@@ -60,7 +68,7 @@ Parte del trabajo previo se dedicó a que la suite y los comandos se comporten i
 ## Límites y pendientes conocidos
 
 - No se ejecutó evidencia auditiva real de TTS (M3) ni de captura Linux con micrófono (M4); no se sustituyeron por fakes.
-- El MSI no se construyó localmente (faltan .NET SDK/WiX/Python 3.13 en el host); la captura Windows real requiere `FREEFALL_WINDOWS_E2E=1` en un escritorio/CI Windows.
+- En la integración I1–I7a el MSI no se construyó localmente (faltaban .NET SDK/WiX/Python 3.13 en el host); la adición OAuth sí construyó un MSI local con esas herramientas, no firmado y no instalado para todos los usuarios por UAC. La captura Windows real requiere `FREEFALL_WINDOWS_E2E=1` en un escritorio/CI Windows.
 - La medición real F3/M7 con Whisper local/escritorio no se ejecutó; el arnés determinista `bench voice --simulated` sí.
 - SelfForge mantiene abiertos SF3/SF10 por falta de una clave/proveedor real; no se cerraron con `fake:`.
 - Faro F3/F4–F8 y las decisiones D de los diferidos (MCP tools, undo, evidencia, apps de escritorio, localización, ASR/TTS extendidos) requieren revisión del propietario.

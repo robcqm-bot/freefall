@@ -75,6 +75,7 @@ def _key_vendor(spec: str) -> str | None:
         "whisper-local",
         "chatgpt",
         "codex",
+        "deepseek-account",
         "parakeet",
         "canary",
         "whisper",
@@ -606,6 +607,14 @@ def _port_open(host: str, port: int) -> bool:
 
 def cmd_doctor(args) -> int:
     cfg = _config_from_args(args)
+    account = None
+    account_error = None
+    try:
+        from .deepseek_account import DeepSeekAccountError, credential
+
+        account = credential()
+    except DeepSeekAccountError as exc:
+        account_error = str(exc)
     print(f"freefall {__version__} doctor\n")
     print("Permissions (granted to the app that runs this terminal):")
     perms = _perm_checks()
@@ -640,6 +649,12 @@ def cmd_doctor(args) -> int:
         src = cfg.api_key_source(vendor)
         status = f"found in ${src}" if src else "missing (" + " | ".join(cfg.key_envs.get(vendor, [])) + ")"
         print(f"  {vendor:<18} {status}")
+    if account is not None:
+        print(f"  {'DeepSeek account':<18} signed in ({account.source})")
+    elif account_error:
+        print(f"  {'DeepSeek account':<18} error: {account_error}")
+    else:
+        print(f"  {'DeepSeek account':<18} not signed in (`freefall deepseek-account login`)")
     print("\nLocal OpenAI-compatible servers:")
     local = asyncio.run(_local_servers(cfg))
     for vendor, status in local:
@@ -676,6 +691,8 @@ def cmd_doctor(args) -> int:
     up = _local_up(local)
     if "signed in with ChatGPT" in plan_line:
         up.add("chatgpt")  # the user's ChatGPT plan is a usable model with no key
+    if account is not None:
+        up.add("deepseek-account")
     fixes = doctor_fixes(perms, keys, up, cfg, _host_app(), selection)
     if failed_pings:
         fixes.append(f"Check the ping results above for {', '.join(failed_pings)}. Verify the model name and access.")
@@ -1564,6 +1581,22 @@ def build_parser() -> argparse.ArgumentParser:
     nr.add_argument("app")
     nsub.add_parser("clear", help="forget all notes for all apps")
     notes.set_defaults(func=cmd_notes)
+    da = sub.add_parser("deepseek-account", help="sign in with a DeepSeek account (OAuth browser flow)")
+    da_sub = da.add_subparsers(dest="deepseek_account_cmd", required=True)
+    da_login = da_sub.add_parser("login", help="sign in through the DeepSeek account browser flow")
+    da_login.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="print the sign-in URL and wait instead of opening the browser",
+    )
+    da_login.add_argument("--timeout", type=float, default=600.0, help="seconds to wait for the browser callback")
+    da_login.set_defaults(func=cmd_deepseek_account)
+    da_sub.add_parser("status", help="show whether a DeepSeek account is signed in (never the token)").set_defaults(
+        func=cmd_deepseek_account
+    )
+    da_sub.add_parser("logout", help="remove Freefall's own DeepSeek account sign-in").set_defaults(
+        func=cmd_deepseek_account
+    )
     return p
 
 
@@ -1637,6 +1670,41 @@ def cmd_notes(args) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     return 0
+
+
+def cmd_deepseek_account(args) -> int:
+    from . import deepseek_account
+
+    action = args.deepseek_account_cmd
+    try:
+        if action == "login":
+            credential = deepseek_account.login(
+                timeout=args.timeout,
+                open_browser=not args.no_browser,
+                notify=print,
+            )
+            print(f"Signed in with DeepSeek ({credential.source}).")
+            print("Provider: deepseek-account:deepseek-flash")
+            return 0
+        if action == "status":
+            credential = deepseek_account.credential()
+            if credential is None:
+                print(deepseek_account.missing_message())
+                return 1
+            print(f"DeepSeek account: signed in ({credential.source}); issuer {credential.issuer}.")
+            return 0
+        if action == "logout":
+            _removed, message = deepseek_account.logout()
+            print(message)
+            return 0
+    except deepseek_account.DeepSeekAccountError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("\nstopped (Ctrl+C)", file=sys.stderr)
+        return 130
+    print(f"error: unknown deepseek-account command {action!r}", file=sys.stderr)
+    return 2
 
 
 def _notes_json(args, cfg, store) -> int:
