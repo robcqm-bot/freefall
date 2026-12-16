@@ -350,6 +350,8 @@ class WireSink(Executor):
             if stale(cmd, frame, s.ring.newest(), s.clock.now()):
                 return ExecResult(cmd, error="stale_target")
             s.sent_cmd_id = s.cmd_id  # runs here, in the brain: not withdrawn
+            if (bench := getattr(s, "voice_bench", None)) is not None:
+                bench.dispatched(cmd.verb, cmd.raw, s.clock.now())
             res = await super().execute(cmd, frame)
             if cmd.verb == "scroll" and res.error is None:
                 s.last_scroll = (s.clock.now(), cmd.args["dx"], cmd.args["dy"])
@@ -399,6 +401,9 @@ class WireSink(Executor):
             # A stop or interrupt landed while the label went out: post nothing.
             return ExecResult(cmd, error=STOPPED_BEFORE_SEND)
         s.sent_cmd_id = s.cmd_id
+        if (bench := getattr(s, "voice_bench", None)) is not None:
+            # F3 T_dispatch: the line is handed to the client now. Inert without a bench.
+            bench.dispatched(cmd.verb, cmd.raw, s.clock.now())
         reply = await s.request(s.cmd_id, "computer.commands", 30, cmds=[item])
         if not reply or reply.get("ok") is not True:
             return ExecResult(cmd, error=(reply or {}).get("error") or "no acknowledgement")

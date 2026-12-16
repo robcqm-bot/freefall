@@ -71,6 +71,7 @@ class EarlyStats:
     used: int = 0  # ... whose transcript became the answer
     discarded: int = 0  # ... dropped because the speaker went on
     wait_ms: float = 0.0  # last use: how long the end of the recording still waited for the early transcript
+    last_ms: float = 0.0  # last early transcription's own duration (from its start to its result)
 
 
 @dataclass
@@ -151,7 +152,15 @@ class EarlyTranscriber:
         self._snap_len = len(pcm)
         self._valid = True
         self.stats.started += 1
-        self._task = loop.create_task(self.stt.transcribe(pcm, self.rate))
+        self._task = loop.create_task(self._transcribe(pcm))
+
+    async def _transcribe(self, pcm: bytes) -> str:
+        """The STT call, timed without changing what is sent or returned."""
+        t0 = time.perf_counter()
+        try:
+            return await self.stt.transcribe(pcm, self.rate)
+        finally:
+            self.stats.last_ms = (time.perf_counter() - t0) * 1000
 
     async def take(self) -> str | None:
         """The early transcript when it covers everything that was said, else None.

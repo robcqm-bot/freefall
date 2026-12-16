@@ -344,6 +344,9 @@ class Session:
         self.last_scroll = None  # (brain clock, dx, dy) of the last scroll that ran: "again"
         self.request_pointer = None  # {x, y} global points sent with the current request
         self.telemetry = None  # also set by the bench for planner runs
+        # Optional voice-benchmark marks (bench_voice.VoiceBenchMarks), attached by
+        # the F3 harness. None in normal sessions: every hook below is skipped.
+        self.voice_bench = None
         if getattr(cfg, "log_sessions", False):
             from ..telemetry import Telemetry
 
@@ -511,6 +514,10 @@ class Session:
                 self.audio_overflow = True
                 return
             self.audio.extend(payload)
+            if self.voice_bench is not None:
+                # F3: T0 is instrumented here, as blocks arrive, never estimated
+                # from the clip afterwards. Inert without a bench attached.
+                self.voice_bench.audio_chunk(payload, self.clock.now())
             self.feed_early(payload)
             return
         if kind != 1 or (self.ring.newest() and seq <= self.ring.seq):
@@ -598,15 +605,28 @@ class Session:
         try:
             failure = None
             text = None
+            bench = self.voice_bench
+            stt_ms, stt_source = None, None
             if early is not None:
                 # Started in the pause before release; None when they spoke
                 # again after it, or it failed: then transcribe it all.
                 text = await early.take()
+                if text is not None:
+                    # Its own transcription time, from before the release.
+                    stt_ms, stt_source = early.stats.last_ms, "early"
                 if text is not None and self.telemetry:
                     self.telemetry.event("stt_early", wait_ms=round(early.stats.wait_ms, 1))
             if text is None:
                 # Silence is never transcribed (nor sent to a cloud speech service).
-                text = await make_stt(self.cfg.stt, self.cfg).transcribe(pcm, 24000) if heard_speech(pcm, 24000) else ""
+                if heard_speech(pcm, 24000):
+                    t0 = time.perf_counter()
+                    text = await make_stt(self.cfg.stt, self.cfg).transcribe(pcm, 24000)
+                    stt_ms, stt_source = (time.perf_counter() - t0) * 1000, "full"
+                else:
+                    text = ""
+                    stt_ms, stt_source = 0.0, "silence"
+            if bench is not None:
+                bench.stt_done(stt_ms if stt_ms is not None else 0.0, source=stt_source)
             # Speech-to-text writes noise as tags ("[BLANK_AUDIO]", "(coughing)"):
             # those are not a request, so nothing is planned for them.
             text = clean_transcript(text)
@@ -720,6 +740,8 @@ class Session:
                 # Where a spoken "click" lands: the pointer when the talk keys
                 # were released (instant commands).
                 self.request_pointer = _point(d.get("pointer"))
+                if self.voice_bench is not None:
+                    self.voice_bench.audio_end(self.clock.now())
                 early, self.early = self.early, None
                 self.transcription = asyncio.create_task(self.listen(bytes(self.audio), early))
                 self.audio.clear()
