@@ -509,7 +509,8 @@ class SimulatedClient:
         return seq
 
     async def wait_created(self, timeout: float) -> None:
-        await asyncio.wait_for(self.created.wait(), timeout)
+        async with asyncio.timeout(timeout):
+            await self.created.wait()
 
     async def run(self) -> None:
         from websockets.exceptions import ConnectionClosed
