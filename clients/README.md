@@ -35,6 +35,13 @@ Modes: dry-run (the default), background, guide (explain, point and draw;
 the client refuses every acting command itself) and drive (needs the app's
 consent flow, so the headless binaries refuse it).
 
+Scroll commands from the brain carry screenshot pixels. The Rust clients
+convert them to wheel lines as the Python planner does: 40 pixels per line,
+half-to-even rounding, at least one line for a non-zero scroll, and page
+direction kept. On Windows a scroll beyond 273 lines on an axis is refused
+before the pointer moves. The core keeps the last 64 frame mappings (about a
+minute) so a command naming the frame of a slow model turn still maps.
+
 ## Linux client
 
 ```

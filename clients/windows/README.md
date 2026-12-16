@@ -54,6 +54,12 @@ the agent) applies while commands run or the agent holds a key or button,
 and not in background or guide mode, as in the macOS app: the rest of the
 batch never runs and held keys are let go.
 
+In the capture backend, each frame is taken as Windows delivers it and only
+the newest is read; a window that grew past the buffers restarts its capture
+so the grown window is captured whole, and an empty frame (minimized or
+mid-resize) leaves the last frame with pixels in place. COM is kept for the
+whole process so captures on later threads do not lose the apartment.
+
 Esc twice may not reach Freefall while a window running as administrator
 has focus: Windows does not pass input meant for an elevated window to a
 non-elevated process's hooks. Click a normal window first, or close the
@@ -205,6 +211,16 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   `python -B -m compileall -f -s <stage> -p brain\python --invalidation-mode unchecked-hash`,
   and the build fails if any staged file still names the checkout, the stage
   folder or the cargo home.
+- **Cargo-reported client:** the build reads Cargo's JSON
+  (`--message-format=json-render-diagnostics`) and stages exactly the
+  `freefall-windows` executable it reports, so a short `CARGO_TARGET_DIR` or a
+  target-specific folder works; it fails unless exactly one is reported. Cargo's
+  UTF-8 output is decoded as UTF-8, and the caller's console encoding and
+  `RUSTFLAGS` are restored even when Cargo fails.
+- **Launcher tasks:** `freefall.cmd` re-prompts for empty, quote-only or
+  spaces/tabs-only tasks without nesting `setlocal`, and doubles trailing
+  backslashes before wrapping the task in quotes, so the closing quote is never
+  escaped; other characters stay text.
 
 It builds a file; it does not sign, upload or publish. The `msi` CI job runs it
 on every pull request, with Python 3.13 as the host.
