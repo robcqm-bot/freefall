@@ -53,8 +53,12 @@ Write-Host "1/4 client (release)"
 # and the cargo registry (which holds the user name); map both to neutral names.
 $CargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME ".cargo" }
 $PreviousRustFlags = $env:RUSTFLAGS
+$PreviousConsoleOutputEncoding = [Console]::OutputEncoding
 try {
   $env:RUSTFLAGS = "--remap-path-prefix=$Root=freefall --remap-path-prefix=$CargoHome=cargo"
+  # Cargo writes UTF-8 JSON on stdout. Windows PowerShell otherwise decodes
+  # native output with the caller's code page, which corrupts non-ASCII paths.
+  [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
   # Cargo may put the release in a short CARGO_TARGET_DIR or a target-specific
   # subfolder. Only stage the executable this build reported.
   $Client = @(
@@ -66,6 +70,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 } finally {
   $env:RUSTFLAGS = $PreviousRustFlags
+  [Console]::OutputEncoding = $PreviousConsoleOutputEncoding
 }
 if ($Client.Count -ne 1) { throw "cargo did not report exactly one freefall-windows executable" }
 Copy-Item -LiteralPath $Client[0] -Destination (Join-Path $Stage "bin")
