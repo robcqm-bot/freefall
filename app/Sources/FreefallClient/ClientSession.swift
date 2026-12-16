@@ -506,7 +506,7 @@ public final class ClientSession {
     /// carries none: the pointer is then on the popover, not on the app.
     public func endAudio() {
         let p = Displays.pointer
-        send(EventType.inputAudioEnd, ["pointer": ClientState.Point(x: Double(p.x).rounded(), y: Double(p.y).rounded())])
+        send(EventType.inputAudioEnd, InputAudioEnd(pointer: ClientState.Point(x: Double(p.x).rounded(), y: Double(p.y).rounded())))
     }
 
     public func taskAction(_ type: String, id: String) { send(type, ["task_id": id]) }

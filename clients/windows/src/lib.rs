@@ -123,6 +123,9 @@ fn real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
         target: target.unwrap_or(FAKE_TARGET),
         // The session owns the monitor; the hooks come off when it ends.
         user_events: Box::new(move || monitor.drain()),
+        // TODO(voice): WASAPI capture as an `audio::Mic` plugs in here; until
+        // then --voice says this client cannot record.
+        voice: None,
     };
     runner::run_with_speech(CLIENT_NAME, a, backends, hooks, speech::system, output)
 }
@@ -132,6 +135,7 @@ fn real(_: &Args, _: impl FnMut(String)) -> Result<(), String> {
     let _ = RunHooks {
         target: FAKE_TARGET,
         user_events: Box::new(Vec::new),
+        voice: None,
     };
     Err("the real Windows backends run on Windows only; use --fake here".into())
 }

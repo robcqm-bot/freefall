@@ -41,6 +41,19 @@ on one side and not here fails the tests.
 3. `make test-protocol`. A new optional field keeps v1; removing or renaming a
    field, or changing what a field means, needs v2 at a new path.
 
+## Voice input
+
+Push to talk sends PCM16 24 kHz mono as binary media kind 2 (`audio_in`), in
+40 ms chunks, then `input.audio.end`. Its payload is `InputAudioEnd`:
+`{"pointer": {"x", "y"}}` where the pointer uses the same shape as
+`client.state.pointer` (`$defs/Pointer`). `pointer` is optional and the event
+may be `{}`: older clients and the Rust clients, which do not track the OS
+pointer, still validate. The macOS app sends the pointer so a spoken instant
+command lands there; the brain already reads it. The Rust core decides the
+recording is over on its own (Linux: Enter or closed stdin), then sends
+`input.audio.end`; Esc twice drops the recording without ending it.
+See `../docs/voice-input.md` for the full model and limits.
+
 ## Rules every client keeps
 
 - Dry-run is the default mode: plan every event, post nothing.

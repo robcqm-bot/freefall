@@ -268,6 +268,16 @@ pub struct ClientState {
     pub drive_consent: Option<bool>,
 }
 
+/// `input.audio.end`: the spoken request is over. `pointer` is where the user
+/// was pointing when the talk keys were released (the same shape as
+/// `client.state.pointer`), so a spoken instant command lands there. It is
+/// optional: the Rust clients do not track the OS pointer and send `{}`.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct InputAudioEnd {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pointer: Option<Point>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub struct AxElement {
     #[serde(skip_serializing_if = "Option::is_none")]
