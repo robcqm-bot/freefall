@@ -273,7 +273,7 @@ def test_every_check_type_is_accepted(check_type, extra):
     assert skill.postconditions == (check,)
 
 
-@pytest.mark.parametrize("path", ["/tmp/example", "C:\\Users\\jev\\x.txt", "\\\\server\\share\\x", "~/x"])
+@pytest.mark.parametrize("path", ["/tmp/example", "C:\\Users\\runneradmin\\x.txt", "\\\\server\\share\\x", "~/x"])
 def test_check_path_forms_accepted(path):
     skill = skill_from(manifest(postconditions=[{"type": "file_exists", "path": path}]))
     assert skill.postconditions[0]["path"] == path

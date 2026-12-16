@@ -4,6 +4,7 @@ No processes are launched: the surface is replaced with a recorder.
 """
 
 import json
+import sys
 
 import pytest
 
@@ -11,6 +12,11 @@ from freefall.cli import main
 from freefall.evaluation import load_suite, runner as runner_mod
 from freefall.evaluation.models import EvalRun
 from freefall.evaluation.surfaces import windows_fixture as wf
+
+pytestmark = pytest.mark.skipif(
+    sys.platform != "win32",
+    reason="the windows-fixture suite runs only on Windows",
+)
 
 
 def fake_run_result(scenario_id, outcome="passed"):

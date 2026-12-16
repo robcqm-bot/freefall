@@ -14,10 +14,14 @@ def test_simple_invocation():
 
 
 def test_parameters_free_order_and_escapes():
-    cmd = parse_line('skill manage_files folder="Downloads" q="say \\"hi\\"" path="C:\\\\Users\\\\jev"')
+    cmd = parse_line('skill manage_files folder="Downloads" q="say \\"hi\\"" path="C:\\\\Users\\\\runneradmin"')
     assert isinstance(cmd, Command)
     assert cmd.args["name"] == "manage_files"
-    assert cmd.args["params"] == {"folder": "Downloads", "q": 'say "hi"', "path": "C:\\Users\\jev"}
+    assert cmd.args["params"] == {
+        "folder": "Downloads",
+        "q": 'say "hi"',
+        "path": "C:\\Users\\runneradmin",
+    }
 
 
 def test_parameter_order_is_preserved():

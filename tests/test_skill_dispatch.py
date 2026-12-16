@@ -127,7 +127,7 @@ def test_expanded_commands_pass_the_safety_gate(tmp_path):
 
 
 def test_parameter_with_quotes_and_backslashes_is_exactly_one_command(tmp_path):
-    evil = 'say "hi" C:\\Users\\jev $(echo x) + {braces}'
+    evil = 'say "hi" C:\\Users\\runneradmin $(echo x) + {braces}'
     data = manifest(
         name="type_text",
         parameters=[{"name": "text", "type": "string", "required": True}],

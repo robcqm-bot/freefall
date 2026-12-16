@@ -1,6 +1,7 @@
 """Attempt recording through the CLI and through Session.plan directly."""
 
 import asyncio
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -9,6 +10,11 @@ from freefall.config import Config
 from freefall.experience import ExperienceStore
 from freefall.providers.fake import FakeProvider
 from freefall.server.session import Session
+
+requires_live_backend = pytest.mark.skipif(
+    sys.platform not in ("darwin", "win32"),
+    reason="the CLI live input backend exists only on macOS and Windows",
+)
 
 
 def rows(store):
@@ -257,6 +263,7 @@ def run_cli(monkeypatch, tmp_path, live):
     return cmd_run(cli_args(live))
 
 
+@requires_live_backend
 def test_cli_live_records_an_attempt(tmp_path, monkeypatch):
     assert run_cli(monkeypatch, tmp_path, live=True) == 0
     store = ExperienceStore(tmp_path / "experience.sqlite", retention_days=0)
@@ -292,6 +299,7 @@ def test_cli_disabled_creates_no_store(tmp_path, monkeypatch):
     assert not (tmp_path / "experience.sqlite").exists()
 
 
+@requires_live_backend
 def test_cli_memory_callback_wiring(tmp_path, monkeypatch):
     """The CLI passes a recall callback when the store is enabled, None otherwise."""
 

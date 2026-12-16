@@ -22,6 +22,7 @@ from freefall.server.session import HEADER
 from brain_host import as_brain_host
 from ws_test_server import APP_OWNER_TOKEN, owner_fields, socket_dir, ws_connection
 
+
 # ------------------------------------------------------------------ grammar
 @pytest.mark.parametrize(
     "text, kind, extra",

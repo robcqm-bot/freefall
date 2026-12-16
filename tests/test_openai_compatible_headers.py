@@ -150,8 +150,7 @@ def test_headers_load_alongside_selforge_settings(tmp_path):
     # that carries [headers.<vendor>]; adding the table must not shadow them.
     conf = tmp_path / "config.toml"
     conf.write_text(
-        "experience_enabled = true\nskills_enabled = false\n"
-        '[headers.openai-compatible]\nX-Gateway = "acme"\n',
+        'experience_enabled = true\nskills_enabled = false\n[headers.openai-compatible]\nX-Gateway = "acme"\n',
         encoding="utf-8",
     )
     cfg = load_config(conf)

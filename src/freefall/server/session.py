@@ -1141,6 +1141,7 @@ class Session:
                 await self.fresh()
                 self.planning = b
                 try:
+
                     async def run_planned():
                         nonlocal b
                         if routine is None:
